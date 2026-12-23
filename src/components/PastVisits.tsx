@@ -32,7 +32,7 @@ export async function PastVisits() {
                 <p className="mt-1.5 line-clamp-2 text-sm text-muted">{run.goal}</p>
                 <div className="mt-5 flex items-baseline justify-between gap-3 text-sm text-muted">
                   <span><span className="font-mono text-xl font-medium text-ink tabular-nums">{run.reached}</span><span className="font-mono tabular-nums"> / {run.crowd}</span> got there</span>
-                  <span><span className="font-mono tabular-nums">{run.issues}</span> {run.issues === 1 ? "problem" : "problems"}</span>
+                  {(run.issues > 0 || run.status === "done") && <span><span className="font-mono tabular-nums">{run.issues}</span> {run.issues === 1 ? "problem" : "problems"}</span>}
                 </div>
                 <Meter className="mt-2 h-1.5" parts={[{ value: run.reached, mood: "good" }]} max={run.crowd} />
                 <div className="mt-5 flex grow items-start gap-2.5 border-t border-line pt-4 text-sm text-ink-2">
