@@ -59,8 +59,8 @@ export function Chip({ icon: Icon, mood = "plain", live, children }: { icon?: Lu
 
 export function Meter({ parts, max, className = "h-1.5" }: { parts: { value: number; mood: Mood }[]; max: number; className?: string }) {
   return (
-    <span aria-hidden className={`flex gap-px overflow-hidden rounded-full bg-tint-strong ${className}`}>
-      {parts.map((p, i) => p.value > 0 && <span key={i} className={`transition-[width] duration-500 ${fills[p.mood]}`} style={{ width: `${(p.value / Math.max(max, 1)) * 100}%` }} />)}
+    <span aria-hidden className={`block overflow-hidden rounded-full bg-tint-strong ${className}`}>
+      <span className="flex size-full animate-fill gap-px">{parts.map((p, i) => p.value > 0 && <span key={i} className={`transition-[width] duration-500 ${fills[p.mood]}`} style={{ width: `${(p.value / Math.max(max, 1)) * 100}%` }} />)}</span>
     </span>
   );
 }
