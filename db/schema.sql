@@ -76,3 +76,4 @@ create table if not exists api_keys (
   checked_at timestamptz not null default now()
 );
 alter table runs add column if not exists grouping_attempts integer not null default 0;
+alter table runs add column if not exists stop_reason text;

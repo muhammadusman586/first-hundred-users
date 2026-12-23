@@ -83,17 +83,27 @@ export function Crowd({ first }: { first: Snapshot }) {
 
   const single = !live && run.changed_limit && pair && seats[0] ? run.changed_limit : undefined;
 
-  const headline = single
-    ? pairTitle(seats[0], single)
-    : active
-      ? inside + reached + left === 0
-        ? "Visitors are on their way"
-        : `${inside} inside, ${seats.length - inside - waiting} of ${run.crowd} finished`
-      : back
-        ? "Everyone is back"
-        : run.status === "failed"
-          ? "The visit could not finish"
-          : `${reached} of ${run.crowd} got there`;
+  const empty =
+    (run.status === "stopped" || run.status === "failed") &&
+    seats.every(
+      (seat) =>
+        !seat.steps && !seat.last_page && seat.status !== "reached" && seat.status !== "left",
+    );
+  const headline = empty
+    ? run.status === "stopped"
+      ? "Stopped before anyone got in"
+      : "Nobody could get in"
+    : single
+      ? pairTitle(seats[0], single)
+      : active
+        ? inside + reached + left === 0
+          ? "Visitors are on their way"
+          : `${inside} inside, ${seats.length - inside - waiting} of ${run.crowd} finished`
+        : back
+          ? "Everyone is back"
+          : run.status === "failed"
+            ? "The visit could not finish"
+            : `${reached} of ${run.crowd} got there`;
 
   async function ask(path: string, method: string, sorry: string) {
     setBusy(true);
@@ -111,7 +121,7 @@ export function Crowd({ first }: { first: Snapshot }) {
     }
   };
 
-  return (
+  const header = (
     <>
       <PageHeader
         eyebrow={
@@ -131,13 +141,17 @@ export function Crowd({ first }: { first: Snapshot }) {
         }
         title={<span aria-live="polite">{headline}</span>}
         note={
-          <>
-            {run.goal}{" "}
-            <span className="block text-sm">
-              {successRule(run.may_submit)}
-              {single && ` · AI cost $${run.cost.toFixed(2)}`}
-            </span>
-          </>
+          empty ? (
+            run.goal
+          ) : (
+            <>
+              {run.goal}{" "}
+              <span className="block text-sm">
+                {successRule(run.may_submit)}
+                {single && ` · AI cost $${run.cost.toFixed(2)}`}
+              </span>
+            </>
+          )
         }
         actions={
           <>
@@ -188,6 +202,20 @@ export function Crowd({ first }: { first: Snapshot }) {
           Lost touch with the visitors. Trying again.
         </p>
       )}
+    </>
+  );
+
+  if (empty)
+    return (
+      <>
+        {header}
+        <RestartVisit run={run} />
+      </>
+    );
+
+  return (
+    <>
+      {header}
       {run.problem && (
         <Card role="alert" className="mt-6 flex items-start gap-3 p-4 text-ink-2">
           <CircleAlert size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-bad" />
@@ -318,6 +346,38 @@ export function Crowd({ first }: { first: Snapshot }) {
         {seats.length > 0 && !single && <Visitors seats={seats} runId={run.id} />}
       </div>
     </>
+  );
+}
+
+function RestartVisit({ run }: { run: Snapshot["run"] }) {
+  const billing = run.stop_reason === "credit";
+  const settings = ["missing", "removed", "invalid", "denied", "vault"].includes(
+    run.stop_reason ?? "",
+  );
+  return (
+    <Card className="mt-6 flex flex-wrap items-center justify-between gap-4 p-5">
+      <p role="status" className="min-w-0 flex-1 basis-64 text-sm text-ink-2">
+        {run.problem ?? "No steps were recorded. Start again with the same website and goal."}
+      </p>
+      {billing ? (
+        <a
+          href="https://platform.openai.com/settings/organization/billing/overview"
+          target="_blank"
+          rel="noreferrer"
+          className={button.primary}
+        >
+          Open OpenAI billing
+        </a>
+      ) : settings ? (
+        <Link href="/app/settings" className={button.primary}>
+          Open Settings
+        </Link>
+      ) : (
+        <Link href={`/app/new?restart=${run.id}`} className={button.primary}>
+          Start again
+        </Link>
+      )}
+    </Card>
   );
 }
 

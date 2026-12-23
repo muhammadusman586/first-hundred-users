@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import Loading from "@/app/run/[id]/compare/loading";
+import { Crowd } from "@/components/Crowd";
 import { Comparison } from "@/components/Comparison";
 import { VisitAgain } from "@/components/VisitAgain";
 import { makeCrowd } from "@/lib/personas";
@@ -126,4 +127,49 @@ test("changed outcomes link each visitor to the correct replay", () => {
   expect(html).toContain('href="/run/run/visitor/0"');
   expect(html).toContain('href="/run/new/visitor/repeat"');
   expect(html).toContain("Gave up");
+});
+
+test.each([
+  ["credit", "https://platform.openai.com/settings/organization/billing/overview"],
+  ["invalid", "/app/settings"],
+  ["denied", "/app/settings"],
+  ["removed", "/app/settings"],
+  ["missing", "/app/settings"],
+  ["vault", "/app/settings"],
+  ["limited", "/app/new?restart=run"],
+  ["unavailable", "/app/new?restart=run"],
+  [null, "/app/new?restart=run"],
+] as const)(
+  "a visit with no steps uses the stored reason %s instead of a score",
+  (reason, href) => {
+    const transient = reason === "limited" || reason === "unavailable";
+    const first: Snapshot = {
+      ...data,
+      run: {
+        ...data.run,
+        status: transient ? "failed" : "stopped",
+        stop_reason: reason,
+        problem: "Same message for every cause",
+      },
+      seats: data.seats.map((s) => ({ ...s, status: transient ? "failed" : "stopped" })),
+    };
+    const html = renderToStaticMarkup(<Crowd first={first} />);
+    expect(html).toContain(transient ? "Nobody could get in" : "Stopped before anyone got in");
+    expect(html).toContain(`href="${href}"`);
+    expect(html).not.toContain("Got there");
+    expect(html).not.toContain("Gave up");
+    expect(html).not.toContain("The goal counts");
+    expect(html).toContain("Delete");
+  },
+);
+
+test("a partial visit still shows the results after a stop", () => {
+  const first: Snapshot = {
+    ...data,
+    run: { ...data.run, status: "stopped" },
+    seats: data.seats.map((s) => ({ ...s, steps: 1, last_page: "/" })),
+  };
+  const html = renderToStaticMarkup(<Crowd first={first} />);
+  expect(html).toContain("1 of 2 got there");
+  expect(html).not.toContain("Start again");
 });

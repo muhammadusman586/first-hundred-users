@@ -216,6 +216,7 @@ test("parallel owners send independent keys, stop on no credit and never expose 
       const data = await snapshot(who, id);
       expect(data?.run).toMatchObject({
         status: "stopped",
+        stop_reason: "credit",
         problem: expect.stringContaining("credit"),
       });
       expect(JSON.stringify(data)).not.toContain(key);
@@ -239,6 +240,7 @@ test("removal stops only that account, including work in flight and grouping", a
   await db().query("update runs set status = 'reading' where id = $1", [grouping.id]);
   const other = await startRun("another", visit);
   await removeKey(owner);
+  expect((await snapshot(owner, run.id))?.run.stop_reason).toBe("removed");
   expect((await snapshot(owner, run.id))?.seats.every((s) => s.status === "stopped")).toBe(true);
   expect((await snapshot(owner, grouping.id))?.run.status).toBe("stopped");
   expect((await snapshot("another", other.id))?.run.status).toBe("visiting");

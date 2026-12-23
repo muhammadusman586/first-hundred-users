@@ -129,6 +129,30 @@ test.skipIf(!up)(
 );
 
 test.skipIf(!up)(
+  "stopping immediately offers a prefilled restart without sending anyone",
+  async () => {
+    const id = await start();
+    const response = await fetch(`${app}/api/runs/${id}/stop`, { method: "POST" });
+    expect(response.ok).toBe(true);
+    const context = await make(390);
+    try {
+      const page = await context.newPage();
+      await page.goto(`${app}/run/${id}`);
+      await page.getByRole("heading", { name: "Stopped before anyone got in" }).waitFor();
+      expect(await page.getByText("Got there", { exact: true }).count()).toBe(0);
+      await page.getByRole("link", { name: "Start again" }).press("Enter");
+      await page.waitForURL(`${app}/app/new?restart=${id}`);
+      expect(await page.locator("input[name=url]").inputValue()).toBe(new URL(shop).href);
+      expect(await page.locator("textarea[name=goal]").inputValue()).toBe(goal);
+      expect(await page.locator("input[name=allowed]").isChecked()).toBe(false);
+    } finally {
+      await context.close();
+      await fetch(`${app}/api/runs/${id}`, { method: "DELETE" });
+    }
+  },
+);
+
+test.skipIf(!up)(
   "a visit survives a reload and can be deleted from a phone",
   async () => {
     const id = await start();
