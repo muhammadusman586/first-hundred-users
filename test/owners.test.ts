@@ -114,6 +114,17 @@ test("the new visit form and submission use the signed-in account", async () => 
   vi.unstubAllEnvs();
 });
 
+test("only the owner can restore a website and goal from a visit", async () => {
+  asUser(a.owner);
+  const restart = (id: string) => NewVisit({ searchParams: Promise.resolve({ restart: id }) });
+  const page = await restart(a.id);
+  const run = await getRun(a.owner, a.id);
+  expect(page.props.children[1].props).toMatchObject({ url: run.url, goal: run.goal });
+  for (const id of [b.id, crypto.randomUUID(), "invalid"]) {
+    await expect(restart(id)).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  }
+});
+
 for (const page of [Result, Replay, Compare, VisitLayout]) {
   test(page.name + " hides another person's run like a missing run", async () => {
     for (const [self, other] of [

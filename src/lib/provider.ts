@@ -1,6 +1,8 @@
 import OpenAI from "openai";
 
 const messages = {
+  incomplete: "This key looks too short. Paste the full key from OpenAI.",
+  malformed: "Paste the full key without spaces or line breaks.",
   request: "OpenAI could not accept this request. Check the model and request settings.",
   model: "This OpenAI model is unavailable to your account. Check model access.",
   missing: "Add your OpenAI API key in Settings before starting a visit.",

@@ -25,7 +25,10 @@ export function VisitAgain({ run }: { run: Run }) {
     setBusy(false);
   }
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line bg-card p-3 pl-5">
+    <div
+      id="visit-again"
+      className="scroll-mt-20 mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line bg-card p-3 pl-5"
+    >
       <p className="min-w-0 flex-1 basis-64 text-sm text-muted">
         <span className="block font-medium text-ink">Fixed something?</span>Same {people(run.crowd)}{" "}
         · ${run.budget.toFixed(2)} AI limit ·{" "}

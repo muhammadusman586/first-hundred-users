@@ -129,6 +129,30 @@ test.skipIf(!up)(
 );
 
 test.skipIf(!up)(
+  "stopping immediately offers a prefilled restart without sending anyone",
+  async () => {
+    const id = await start();
+    const response = await fetch(`${app}/api/runs/${id}/stop`, { method: "POST" });
+    expect(response.ok).toBe(true);
+    const context = await make(390);
+    try {
+      const page = await context.newPage();
+      await page.goto(`${app}/run/${id}`);
+      await page.getByRole("heading", { name: "Stopped before anyone got in" }).waitFor();
+      expect(await page.getByText("Got there", { exact: true }).count()).toBe(0);
+      await page.getByRole("link", { name: "Start again" }).press("Enter");
+      await page.waitForURL(`${app}/app/new?restart=${id}`);
+      expect(await page.locator("input[name=url]").inputValue()).toBe(new URL(shop).href);
+      expect(await page.locator("textarea[name=goal]").inputValue()).toBe(goal);
+      expect(await page.locator("input[name=allowed]").isChecked()).toBe(false);
+    } finally {
+      await context.close();
+      await fetch(`${app}/api/runs/${id}`, { method: "DELETE" });
+    }
+  },
+);
+
+test.skipIf(!up)(
   "a visit survives a reload and can be deleted from a phone",
   async () => {
     const id = await start();
@@ -313,6 +337,15 @@ test.skipIf(!up)(
     try {
       const initial = await finished(id);
       expect(initial.issues[0]?.title).toBe("Add is out of keyboard reach");
+      await page.goto(`${app}/run/${id}/compare`);
+      await page.getByRole("heading", { name: "No earlier visit to compare with" }).waitFor();
+      const crumb = page
+        .getByRole("navigation", { name: "Breadcrumb" })
+        .getByText("Compare", { exact: true });
+      expect(await crumb.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.getByRole("link", { name: "Open visit" }).press("Enter");
+      await page.waitForURL(`${app}/run/${id}#visit-again`);
+      await page.getByRole("button", { name: "Visit again" }).waitFor();
       await page.goto(`${app}/run/${id}?issue=1`);
       await page.getByRole("button", { name: "Copy as bug report" }).click();
       await page.getByText("Report copied").waitFor();
@@ -359,6 +392,14 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
       await page.getByRole("button", { name: "Open menu" }).click();
       await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
       await page.getByText(/••••1234/).waitFor();
+      for (const name of ["Light", "Dark", "System"]) {
+        const theme = page.getByRole("button", { name, exact: true });
+        const box = await theme.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        await theme.press("Enter");
+        expect(await theme.getAttribute("aria-pressed")).toBe("true");
+      }
       await page.getByRole("button", { name: "Replace" }).click();
       const input = page.locator("input[type=password]");
       expect(await input.getAttribute("autocomplete")).toBe("off");

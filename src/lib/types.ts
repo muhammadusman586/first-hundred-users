@@ -30,6 +30,7 @@ export type Run = {
   cost: number;
   title: string | null;
   problem: string | null;
+  stop_reason?: import("./provider").KeyError["reason"] | null;
   created_at: string;
   finished_at: string | null;
 };

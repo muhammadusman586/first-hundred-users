@@ -14,7 +14,8 @@ export async function keyStatus(owner: string) {
 
 export async function saveKey(owner: string, input: string) {
   const value = input.trim();
-  if (!/^[!-~]{12,1024}$/.test(value)) throw new KeyError("invalid");
+  if (value.length < 12) throw new KeyError("incomplete");
+  if (!/^[!-~]{12,1024}$/.test(value)) throw new KeyError("malformed");
   let encrypted;
   try {
     encrypted = seal(owner, value);
@@ -60,7 +61,7 @@ async function stop(owner: string, error: KeyError, runId: string | null) {
     with removed as (
       delete from api_keys where owner_id = $1 and $2::uuid is null
     ), ended as (
-      update runs set status = 'stopped', problem = $3, lease_until = null, finished_at = now()
+      update runs set status = 'stopped', problem = $3, stop_reason = $4, lease_until = null, finished_at = now()
       where owner_id = $1 and ($2::uuid is null or id = $2) and status in ('visiting', 'reading')
       returning id
     ), halted as (
@@ -68,7 +69,7 @@ async function stop(owner: string, error: KeyError, runId: string | null) {
       where run_id in (select id from ended) and status in ('waiting', 'visiting')
     )
     select pg_notify('runs', id::text) from ended`,
-    [owner, runId, error.message],
+    [owner, runId, error.message, error.reason],
   );
 }
 

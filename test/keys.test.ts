@@ -23,9 +23,11 @@ let status = 200;
 let retryAfter = "0";
 let recoverAt = 0;
 let code = "";
+let checks = 0;
 const sent: string[] = [];
 const server = createServer((request, response) => {
   if (request.url === "/v1/responses") sent.push(request.headers.authorization ?? "");
+  if (request.url === "/v1/models") checks++;
   if (request.url === "/v1/models" && status === 200) {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ object: "list", data: [] }));
@@ -140,6 +142,20 @@ test("save, replace and remove expose only a suffix and dates", async () => {
   await expect(readKey(owner)).rejects.toMatchObject({ reason: "missing" });
 });
 
+test("Settings distinguishes local validation from an OpenAI rejection", async () => {
+  const before = checks;
+  const short = await put("short");
+  expect(short.status).toBe(400);
+  expect((await short.json()).error).toContain("too short");
+  expect((await (await put("not a valid key")).json()).error).toContain("without spaces");
+  expect(checks).toBe(before);
+  status = 401;
+  const rejected = await (await put(key)).json();
+  expect(checks).toBe(before + 1);
+  expect(rejected.error).toContain("OpenAI rejected");
+  expect(rejected.error).not.toContain("Settings");
+});
+
 test.each([
   [401, "invalid", "rejected"],
   [403, "permission", "permission"],
@@ -200,6 +216,7 @@ test("parallel owners send independent keys, stop on no credit and never expose 
       const data = await snapshot(who, id);
       expect(data?.run).toMatchObject({
         status: "stopped",
+        stop_reason: "credit",
         problem: expect.stringContaining("credit"),
       });
       expect(JSON.stringify(data)).not.toContain(key);
@@ -223,6 +240,7 @@ test("removal stops only that account, including work in flight and grouping", a
   await db().query("update runs set status = 'reading' where id = $1", [grouping.id]);
   const other = await startRun("another", visit);
   await removeKey(owner);
+  expect((await snapshot(owner, run.id))?.run.stop_reason).toBe("removed");
   expect((await snapshot(owner, run.id))?.seats.every((s) => s.status === "stopped")).toBe(true);
   expect((await snapshot(owner, grouping.id))?.run.status).toBe("stopped");
   expect((await snapshot("another", other.id))?.run.status).toBe("visiting");
