@@ -5,7 +5,7 @@ import { claim, wrapUp } from "@/worker/crowd";
 import { POST } from "@/app/api/runs/[id]/again/route";
 import { comparison, pairSeats } from "@/lib/compare";
 import * as ai from "@/lib/openai";
-import { snapshot } from "@/lib/views";
+import { pastRuns, snapshot } from "@/lib/views";
 
 beforeEach(async () => { await db().query("delete from runs"); });
 afterAll(() => db().end());
@@ -101,6 +101,9 @@ test("a stubbed review links recorded evidence across runs and counts each chang
     expect(result.changed[0].after.seat).toBe(1);
     expect(result.groups.still).toHaveLength(1);
     expect(result.groups.still[0].after).toMatchObject({ visitors: 1, suggested_rank: 1, evidence: [{ visit: result.after.seats[1].id, n: 1 }] });
+    expect(result.after.issues[0].evidence[0]).toMatchObject({ snag: "Checkout is covered", thought: "Oops", box: null });
+    expect(result.after.pages).toEqual([{ page: "/cart", visitors: 1 }]);
+    expect((await pastRuns()).find(r => r.id === child.id)).toMatchObject({ gaveUp: 4, top: "Cannot pay" });
     expect(ask).toHaveBeenCalledTimes(2);
   } finally {
     ask.mockRestore();

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { Seat } from "@/lib/views";
+import type { Seat, Snapshot } from "@/lib/views";
 import { Avatar } from "./Avatar";
 import { Card, CardTitle, Meter, type Mood } from "./ui";
 import { useWalking } from "./useWalking";
@@ -9,20 +9,18 @@ import { doing, pageName } from "./words";
 
 const most = 8;
 
-export function Journey({ seats, pages, runId, live }: { seats: Seat[]; pages: string[]; runId: string; live: boolean }) {
+export function Journey({ seats, pages, runId, live }: { seats: Seat[]; pages: Snapshot["pages"]; runId: string; live: boolean }) {
   const [all, setAll] = useState(false);
   const floor = useWalking(seats.map((s) => `${s.last_page}${s.status}`).join() + all);
   const inside = seats.filter((s) => s.last_page);
   const reached = seats.filter((s) => s.status === "reached");
-  let going = inside.length;
-  const rows = pages.map((page) => {
+  const rows = pages.map(({ page, visitors }) => {
     const at = inside.filter((s) => s.last_page === page && s.status !== "reached");
     const count = (...of: Seat["status"][]) => at.filter((s) => of.includes(s.status)).length;
     const here = count("visiting"), left = count("left"), cut = count("failed", "stopped");
-    going -= at.length;
-    return { page, at, here, left, cut, going };
+    return { page, at, here, left, cut, visitors, going: Math.max(0, visitors - at.length) };
   });
-  const keys = [["bg-ink-2", "Carried on", going + rows.length], ["bg-brand", "Here now", inside.filter((s) => s.status === "visiting").length], ["bg-bad", "Gave up here", inside.filter((s) => s.status === "left").length], ["bg-ok", "Cut short here", inside.filter((s) => s.status === "failed" || s.status === "stopped").length]] as const;
+  const keys = [["bg-ink-2", "Carried on", rows.filter((r) => r.going).length], ["bg-brand", "Here now", inside.filter((s) => s.status === "visiting").length], ["bg-bad", "Gave up here", inside.filter((s) => s.status === "left").length], ["bg-ok", "Cut short here", inside.filter((s) => s.status === "failed" || s.status === "stopped").length]] as const;
   const shown = all || rows.length <= most ? rows : rows.filter((r, i) => i === 0 || r.at.length > 0).slice(0, most);
 
   return (
@@ -30,7 +28,7 @@ export function Journey({ seats, pages, runId, live }: { seats: Seat[]; pages: s
       <CardTitle note="Pages in the order visitors usually met them">{live ? "Where everyone is" : "Where people dropped off"}</CardTitle>
       <ol ref={floor} className="mt-5 grid gap-4">
         {shown.map((r) => (
-          <Row key={r.page} name={pageName(r.page)} seats={live ? r.at : []} runId={runId} max={inside.length}
+          <Row key={r.page} name={`${pageName(r.page)} · ${r.visitors}`} seats={live ? r.at : []} runId={runId} max={inside.length}
             parts={[{ value: r.going, mood: "plain" }, { value: r.here, mood: "brand" }, { value: r.left, mood: "bad" }, { value: r.cut, mood: "ok" }]}
             note={<>{r.left > 0 && <span className="text-bad">{r.left} gave up</span>}{r.here > 0 && <span className="text-ink">{r.here} here now</span>}{r.cut > 0 && <span className="text-ok">{r.cut} cut short</span>}{!r.at.length && <span>None lost</span>}</>} />
         ))}

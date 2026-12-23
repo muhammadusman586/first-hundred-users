@@ -3,8 +3,8 @@ import { getRun } from "./runs";
 import type { Issue, Run, Step, Visit } from "./types";
 
 export type Seat = Omit<Visit, "attempts" | "run_id"> & { steps: number; thought: string | null };
-export type Snapshot = { run: Run; seats: Seat[]; pages: string[]; issues: Issue[] };
-export type PastRun = Pick<Run, "id" | "url" | "goal" | "crowd" | "status" | "created_at"> & { reached: number; issues: number };
+export type Snapshot = { run: Run; seats: Seat[]; pages: { page: string; visitors: number }[]; issues: Issue[] };
+export type PastRun = Pick<Run, "id" | "url" | "goal" | "crowd" | "status" | "created_at"> & { reached: number; gaveUp: number; top: string | null; issues: number };
 
 export async function snapshot(id: string): Promise<Snapshot | undefined> {
   const [run, seats, pages, issues] = await Promise.all([
@@ -12,14 +12,21 @@ export async function snapshot(id: string): Promise<Snapshot | undefined> {
     rows<Seat>(`select v.id, v.seat, v.persona, v.status, v.ending, v.last_page, coalesce(s.n, 0) as steps, s.thought
       from visits v left join lateral (select n, thought from steps where visit_id = v.id order by n desc limit 1) s on true
       where v.run_id = $1 order by v.seat`, [id]),
-    rows<{ page: string }>("select s.page from steps s join visits v on v.id = s.visit_id where v.run_id = $1 group by s.page order by avg(s.n)", [id]),
-    rows<Issue>("select * from issues where run_id = $1 order by rank", [id]),
+    rows<Snapshot["pages"][number]>("select s.page, count(distinct s.visit_id)::int as visitors from steps s join visits v on v.id = s.visit_id where v.run_id = $1 group by s.page order by avg(s.n)", [id]),
+    rows<Issue>(`select i.id, i.rank, i.title, i.why, i.fix, i.page, i.visitors, i.stopped, i.suggested_rank, coalesce((
+      select jsonb_agg(e.item || jsonb_build_object('snag', s.snag, 'thought', s.thought, 'box', s.box) order by e.position)
+      from jsonb_array_elements(i.evidence) with ordinality as e(item, position)
+      left join visits v on v.run_id = i.run_id and v.id = (e.item->>'visit')::uuid
+      left join steps s on s.visit_id = v.id and s.n = (e.item->>'n')::int
+    ) , '[]'::jsonb) as evidence from issues i where run_id = $1 order by rank`, [id]),
   ]);
-  return run && { run, seats, pages: pages.map((p) => p.page), issues };
+  return run && { run, seats, pages, issues };
 }
 
 export const pastRuns = () => rows<PastRun>(`select r.id, r.url, r.goal, r.crowd, r.status, r.created_at,
   (select count(*)::int from visits where run_id = r.id and status = 'reached') as reached,
+  (select count(*)::int from visits where run_id = r.id and status = 'left') as "gaveUp",
+  (select title from issues where run_id = r.id order by rank limit 1) as top,
   (select count(*)::int from issues where run_id = r.id) as issues
   from runs r order by r.created_at desc limit 20`);
 

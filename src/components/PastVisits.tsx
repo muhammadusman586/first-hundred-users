@@ -1,6 +1,6 @@
 import { CircleCheck, Footprints, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { pastRuns, snapshot, type PastRun } from "@/lib/views";
+import { pastRuns, type PastRun } from "@/lib/views";
 import { Card, Chip, Empty, Meter, Skeleton, type Mood } from "./ui";
 
 const states: Record<PastRun["status"], { label: string; mood: Mood; live?: boolean }> = {
@@ -11,15 +11,14 @@ const states: Record<PastRun["status"], { label: string; mood: Mood; live?: bool
   failed: { label: "Could not finish", mood: "bad" },
 };
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const grid = "mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3";
+const grid = "mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3";
 
 export async function PastVisits() {
   const runs = await pastRuns();
   if (!runs.length) return <div className="mt-5"><Empty icon={Footprints} tone="orange" title="No visits yet" note="Send your first visitors and their results stay here."><a href="#new" className="text-sm font-medium underline underline-offset-4">Start above</a></Empty></div>;
-  const cards = await Promise.all(runs.map(async (run) => ({ run, top: run.issues ? (await snapshot(run.id))?.issues[0] : undefined })));
   return (
     <ul className={grid}>
-      {cards.map(({ run, top }) => {
+      {runs.map((run) => {
         const state = states[run.status];
         return (
           <li key={run.id}>
@@ -34,9 +33,10 @@ export async function PastVisits() {
                   <span><span className="font-mono text-xl font-medium text-ink tabular-nums">{run.reached}</span><span className="font-mono tabular-nums"> / {run.crowd}</span> got there</span>
                   {(run.issues > 0 || run.status === "done") && <span><span className="font-mono tabular-nums">{run.issues}</span> {run.issues === 1 ? "problem" : "problems"}</span>}
                 </div>
-                <Meter className="mt-2 h-1.5" parts={[{ value: run.reached, mood: "good" }]} max={run.crowd} />
+                <Meter className="mt-2 h-1.5" parts={[{ value: run.reached, mood: "good" }, { value: run.gaveUp, mood: "bad" }]} max={run.crowd} />
+                <p className="mt-1.5 text-sm text-muted">{run.gaveUp} gave up</p>
                 <div className="mt-5 flex grow items-start gap-2.5 border-t border-line pt-4 text-sm text-ink-2">
-                  {top ? <><TriangleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-tone-orange" /><span className="line-clamp-2">{top.title}</span></>
+                  {run.top ? <><TriangleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-tone-orange" /><span className="line-clamp-2">{run.top}</span></>
                     : run.status === "done" ? <><CircleCheck size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-tone-green" /><span>No problems reported</span></>
                     : <span className="text-muted">{state.live ? "Problems appear when everyone is back" : "Ended before the notes were read"}</span>}
                 </div>

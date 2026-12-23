@@ -2,6 +2,7 @@
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { visitBudget, successRule } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
 import { button, Card, IconTile, type Tone } from "./ui";
@@ -57,9 +58,10 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
                 </label>
               ))}
             </div>
+            <p className="mt-2 text-sm text-muted" aria-live="polite">AI spending limit ${visitBudget(size).toFixed(2)}. Answers already in progress can take the total over this limit.</p>
           </fieldset>
           <div className="grid gap-1 text-sm text-ink-2">
-            <label className="flex cursor-pointer gap-3 py-1.5"><input type="checkbox" name="maySubmit" className={box} /><span>Let them send forms with made-up details<span className="block text-muted">If not, they stop just before sending.</span></span></label>
+            <label className="flex cursor-pointer gap-3 py-1.5"><input type="checkbox" name="maySubmit" className={box} /><span>Let them send forms with made-up details<span className="block text-muted">With sending off, visitors can still follow links and search. Use a test site for sensitive actions. {successRule(false)}</span></span></label>
             <label className="flex cursor-pointer gap-3 py-1.5"><input type="checkbox" name="allowed" required className={box} /><span>This is my website, or I have permission to test it</span></label>
           </div>
           {error && <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-line bg-tint px-3.5 py-3 text-sm text-bad"><CircleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />{error}</p>}

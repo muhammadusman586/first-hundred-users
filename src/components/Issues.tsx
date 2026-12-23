@@ -3,7 +3,7 @@ import { ChevronDown, CirclePlay, TriangleAlert, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { Issue } from "@/lib/types";
+import type { Evidence, Issue } from "@/lib/types";
 import type { Seat } from "@/lib/views";
 import { Avatar } from "./Avatar";
 import { Screen } from "./Screen";
@@ -12,13 +12,13 @@ import { button, Card, CardTitle, Chip, Meter } from "./ui";
 import { useWide } from "./useWide";
 import { doing, limits, pageName, people } from "./words";
 
-type Hurt = { issue: Issue; proof: { seat: Seat; n: number }[]; groups: { limit: (typeof limits)[number]; hit: number; total: number }[]; only?: string; later: number };
+type Hurt = { issue: Issue; proof: (Evidence & { seat: Seat })[]; groups: { limit: (typeof limits)[number]; hit: number; total: number }[]; only?: string; later: number };
 
 function study(issue: Issue, seats: Seat[]): Hurt {
   const byId = new Map(seats.map((s) => [s.id, s]));
-  const first = new Map<string, number>();
-  issue.evidence.forEach((e) => { if (!first.has(e.visit)) first.set(e.visit, e.n); });
-  const proof = [...first].flatMap(([id, n]) => { const seat = byId.get(id); return seat ? [{ seat, n }] : []; });
+  const first = new Map<string, Evidence>();
+  issue.evidence.forEach((e) => { if (!first.has(e.visit)) first.set(e.visit, e); });
+  const proof = [...first].flatMap(([id, evidence]) => { const seat = byId.get(id); return seat ? [{ seat, ...evidence }] : []; });
   const went = seats.filter((s) => s.steps > 0);
   const groups = limits.map((limit) => ({ limit, hit: proof.filter((p) => limit.has(p.seat.persona)).length, total: went.filter((s) => limit.has(s.persona)).length }))
     .filter((g) => g.hit > 0);
@@ -103,10 +103,12 @@ function Detail({ hurt: { issue, proof, groups, only, later }, runId, crowd }: {
             ))}
           </ul>
           <div className={`mt-3 grid gap-5 ${tall ? "sm:grid-cols-[16rem_1fr]" : ""}`}>
-            <Screen visit={one.seat.id} n={one.n} device={one.seat.persona.device} page={issue.page} alt={`What ${one.seat.persona.name} saw when this happened`} />
+            <Screen box={one.box} visit={one.seat.id} n={one.n} device={one.seat.persona.device} page={issue.page} alt={`What ${one.seat.persona.name} saw when this happened`} />
             <div className={tall ? "grid content-start gap-6" : "grid gap-6 md:grid-cols-2"}>
               <div>
                 <p className="font-medium">{one.seat.persona.name}, {one.seat.persona.age} <span className="font-normal text-muted">{doing[one.seat.status]}</span></p>
+                {one.snag && <p className="mt-1.5 text-sm text-bad">{one.snag}</p>}
+                {one.thought && <p className="mt-1.5 text-sm text-ink-2">“{one.thought}”</p>}
                 {one.seat.ending && <p className="mt-1.5 text-sm text-muted">{one.seat.ending}</p>}
                 <Link href={`/run/${runId}/visitor/${one.seat.id}?step=${one.n}&issue=${issue.rank}`} className={`${button.quiet} mt-4`}><CirclePlay size={16} strokeWidth={1.75} />Watch from this step</Link>
               </div>

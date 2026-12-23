@@ -27,7 +27,7 @@ export type Step = {
   visit_id: string; n: number; page: string; title: string; thought: string; patience: number; action: string;
   target: string | null; box: Box | null; result: string | null; snag: string | null; snag_kind: string | null;
 };
-export type Evidence = { visit: string; n: number };
+export type Evidence = { visit: string; n: number } & Partial<Pick<Step, "snag" | "thought" | "box">>;
 export type Issue = {
   id: string; rank: number; suggested_rank?: number | null; title: string; why: string; fix: string; page: string; evidence: Evidence[];
   visitors: number; stopped: number;

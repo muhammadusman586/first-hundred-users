@@ -38,7 +38,7 @@ test("uncertain results show both replays, return counts and a disclosure after 
   expect(html).toContain("12 of 20 affected visitors");
   expect(html).toContain("Costs unclear");
   expect(html).toContain("Front page");
-  expect(html).toContain("+17 more");
+  expect(html).toContain("+17 more replays");
   expect(html.split("<details")[0].match(/step=2/g)).toHaveLength(3);
   expect(html).toContain("/run/run/visitor/19?step=2");
   expect(html).toContain("/run/new/visitor/0?step=2");

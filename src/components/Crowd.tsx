@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, Coins, DoorOpen, Flag, Footprints, House, Tra
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { successRule } from "@/lib/policy";
 import type { Seat, Snapshot } from "@/lib/views";
 import { Avatar } from "./Avatar";
 import { Groups } from "./Groups";
@@ -29,7 +30,7 @@ export function Crowd({ first }: { first: Snapshot }) {
   const walked = seats.filter((s) => s.status === "reached" || s.status === "left").map((s) => s.steps).filter(Boolean).sort((a, b) => a - b);
   const middle = walked.length ? (walked[(walked.length - 1) >> 1] + walked[walked.length >> 1]) / 2 : 0;
   const split = !live && reached > 0 && left > 0;
-  const worst = pages.map((page) => ({ page, n: seats.filter((s) => s.status === "left" && s.last_page === page).length })).sort((a, b) => b.n - a.n)[0];
+  const worst = pages.map(({ page }) => ({ page, n: seats.filter((s) => s.status === "left" && s.last_page === page).length })).sort((a, b) => b.n - a.n)[0];
   const leavers = issues.filter((i) => i.stopped > 0).length;
   const been = seats.filter((s) => s.steps > 0).length;
 
@@ -57,7 +58,7 @@ export function Crowd({ first }: { first: Snapshot }) {
       <PageHeader
         eyebrow={<><a href={run.url} target="_blank" rel="noreferrer" className="-my-2 py-2 tracking-normal text-ink-2 normal-case underline decoration-line underline-offset-4 hover:decoration-ink">{new URL(run.url).host}</a><Chip mood={moods[run.status]} live={live}>{states[run.status]}</Chip></>}
         title={<span aria-live="polite">{headline}</span>}
-        note={run.goal}
+        note={<>{run.goal} <span className="block text-sm">{successRule(run.may_submit)}</span></>}
         actions={<>
           {active && <button type="button" onClick={stop} disabled={busy} className={button.quiet}><House size={16} strokeWidth={1.75} />Send everyone home</button>}
           {!live && !sure && <button type="button" onClick={() => setSure(true)} className={button.quiet}><Trash2 size={16} strokeWidth={1.75} />Delete</button>}
@@ -72,11 +73,11 @@ export function Crowd({ first }: { first: Snapshot }) {
         <Stat className="md:col-span-3 lg:col-span-1" icon={Flag} tone="green" label="Got there" value={reached} of={run.crowd}><Meter parts={[{ value: reached, mood: "good" }]} max={run.crowd} /></Stat>
         <Stat className="md:col-span-3 lg:col-span-1" icon={DoorOpen} tone="rose" label="Gave up" value={left} of={run.crowd} note={worst?.n > 1 ? <>Most on <span className="break-words">{pageName(worst.page)}</span></> : undefined} />
         {live ? <Stat className="md:col-span-2 lg:col-span-1" icon={Users} tone="orange" label="Inside now" value={inside} note={waiting ? `${waiting} still to come` : back ? undefined : "Everyone has arrived"} />
-          : <Stat className="md:col-span-2 lg:col-span-1" icon={TriangleAlert} tone="orange" label="Problems" value={issues.length || run.status === "done" ? issues.length : "–"} note={leavers ? `${leavers} made people leave` : !issues.length && run.status !== "done" && been ? "Notes not read" : undefined} />}
+          : <Stat className="md:col-span-2 lg:col-span-1" icon={TriangleAlert} tone="orange" label="Problems" value={issues.length || run.status === "done" ? issues.length : "–"} note={leavers ? `${leavers} were the last snag before leaving` : !issues.length && run.status !== "done" && been ? "Notes not read" : undefined} />}
         <Stat className="md:col-span-2 lg:col-span-1" icon={Footprints} tone="amber" label="Typical visit" value={walked.length ? Math.round(middle) : "–"} note={walked.length > 1 ? `steps, from ${walked[0]} to ${walked[walked.length - 1]}` : walked.length ? "steps" : undefined} />
         <Stat className="col-span-2 lg:col-span-1" icon={Coins} tone="green" label="AI cost" value={`$${run.cost.toFixed(2)}`} note={been ? `$${(run.cost / been).toFixed(3)} a visitor` : undefined} />
       </div>
-      {run.status === "done" && <VisitAgain run={run} />}
+      {run.status === "done" && <div className="mt-5"><VisitAgain run={run} /></div>}
 
       <div className="mt-5 grid gap-5">
         {active && <LiveWall seats={seats} runId={run.id} />}

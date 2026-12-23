@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { successRule } from "@/lib/policy";
 import type { comparison } from "@/lib/compare";
 import type { Issue } from "@/lib/types";
 import type { Seat, Snapshot } from "@/lib/views";
@@ -13,7 +14,7 @@ const sections = [
   ["gone", Minus, "Gone from the report", "All affected visitors returned to the relevant pages. We found no match."],
   ["still", Equal, "Still there", "Both visits show signs of the same problem."],
   ["uncertain", CircleHelp, "Can’t tell", "Check the replays. A possible match may also appear under another problem."],
-  ["new", Plus, "New this time", "We found no matching report in the earlier visit."],
+  ["new", Plus, "Newly noticed", "We found no matching report in the earlier visit."],
   ["unreached", Ban, "Not reached this time", "Some or all affected visitors missed a page where this happened."],
 ] as const;
 
@@ -50,7 +51,7 @@ function Proof({ label, data, issue }: { label: string; data: Snapshot; issue: I
       {links.length > 3 && (
         <details className="group open:basis-full">
           <summary className="list-none rounded-md px-2 py-1.5 font-medium hover:bg-tint-strong">
-            <span className="group-open:hidden">+{links.length - 3} more</span>
+            <span className="group-open:hidden">+{links.length - 3} more {links.length === 4 ? "replay" : "replays"}</span>
             <span className="hidden group-open:inline">Show fewer replays</span>
           </summary>
           <div className="mt-2 flex flex-wrap gap-2">{links.slice(3)}</div>
@@ -71,7 +72,7 @@ export function Comparison({ before, after, groups, changed }: Result) {
       <PageHeader
         eyebrow="Visit comparison"
         title={new URL(after.run.url).host}
-        note={`Same ${after.run.crowd} AI visitors · ${after.run.goal}`}
+        note={`Same ${after.run.crowd} AI visitors · ${after.run.goal} · ${successRule(after.run.may_submit)}`}
         actions={<Link href={`/run/${after.run.id}`} className={button.quiet}>Review repeat visit <ArrowUpRight size={16} aria-hidden /></Link>}
       />
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
