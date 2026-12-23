@@ -1,32 +1,20 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { NewVisit } from "@/components/NewVisit";
-import { pastRuns } from "@/lib/views";
+import { PastSkeleton, PastVisits } from "@/components/PastVisits";
+import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-const state = { visiting: "Visiting now", reading: "Reading their notes", stopped: "Stopped", failed: "Could not finish", done: "" };
-
-export default async function Home() {
-  const runs = await pastRuns();
+export default async function Home({ searchParams }: { searchParams: Promise<{ url?: string; goal?: string }> }) {
+  const { url, goal } = await searchParams;
   return (
     <>
-      <div className="pt-2"><NewVisit /></div>
-      {runs.length > 0 && (
-        <section className="mt-20">
-          <h2 className="text-2xl font-bold tracking-tight">Past visits</h2>
-          <ul className="mt-4 divide-y divide-line border-y border-line">
-            {runs.map((r) => (
-              <li key={r.id}>
-                <Link href={`/run/${r.id}`} className="grid gap-x-6 gap-y-1 py-4 hover:bg-floor sm:grid-cols-[14rem_1fr_auto] sm:px-3">
-                  <span className="truncate font-semibold">{new URL(r.url).host}</span>
-                  <span className="truncate text-soft">{r.goal}</span>
-                  <span className="tabular-nums">{state[r.status] || `${r.reached} of ${r.crowd} got there, ${r.issues} ${r.issues === 1 ? "problem" : "problems"}`}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div id="new"><PageHeader eyebrow="New visit" title="See where people get stuck on your website" note="AI visitors with real limits try it, and you watch every step." /></div>
+      <div className="mt-6"><NewVisit url={url} goal={goal} /></div>
+      <section id="past" className="mt-16">
+        <h2 className="text-2xl font-semibold tracking-tight">Past visits</h2>
+        <Suspense fallback={<PastSkeleton />}><PastVisits /></Suspense>
+      </section>
     </>
   );
 }
