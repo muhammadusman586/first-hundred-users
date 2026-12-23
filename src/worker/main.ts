@@ -1,4 +1,5 @@
 import { fork, type ChildProcess } from "node:child_process";
+import "./sandbox";
 import { claim, wrapUp } from "./crowd";
 
 const children = new Set<ChildProcess>();
