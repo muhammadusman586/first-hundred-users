@@ -26,7 +26,7 @@ The free plan is also for [non-commercial, personal use only](https://vercel.com
 | Code changes | None | Screenshots must move to file storage | None |
 | Always on | Only while your computer is | Until the $5 of monthly usage runs out, then it stops | Yes |
 | Room for a crowd | Plenty | Very little: 0.5 GB of memory per service | About 6 visitors at once |
-| Chromium's sandbox | Yes, after the one-line fix | Unlikely: [users report it is blocked](https://station.railway.com/questions/chromium-sandbox-blocked-by-linux-user-n-49da4437) and there is no setting for it | Yes, after the one-line fix |
+| Chromium's sandbox | Yes, once the check in [containers.md](containers.md) passes | Unlikely: [users report it is blocked](https://station.railway.com/questions/chromium-sandbox-blocked-by-linux-user-n-49da4437) and there is no setting for it | Yes, once the check in [containers.md](containers.md) passes |
 
 Measured in our containers: with nothing running, the three parts use about 290 MB together. The worker used about 370 MB with 3 visitors on a Wikipedia page and 600 MB with 6. Heavier websites will need more.
 
