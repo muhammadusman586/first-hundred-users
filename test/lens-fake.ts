@@ -1,4 +1,4 @@
-type Params = { text: { format: { schema: { properties: Record<string, unknown> } } }; input: { content: { type: string; text?: string }[] }[] };
+type Params = { instructions?: string; text: { format: { schema: { properties: Record<string, unknown> } } }; input: { content: { type: string; text?: string }[] }[] };
 
 export const fake = {
   calls: 0,
@@ -23,6 +23,24 @@ export async function create(params: Params) {
   const content = params.input[0].content.find((c) => c.type === "input_text")?.text ?? "";
   const usage = { input_tokens: fake.tokens.input, output_tokens: fake.tokens.output, input_tokens_details: { cached_tokens: 0 } };
   if (fake.broken) return { usage, output_text: "not json" };
+  const goal = "Add a box and open the basket.";
+  if (keys.includes("issues") && content.includes(goal)) {
+    return { usage, output_text: JSON.stringify({ issues: [{ title: "Add is out of keyboard reach", why: "Tab skips both Add controls.", fix: "Use a native button for Add.", snags: ["s1"] }] }) };
+  }
+  if (keys.includes("reached") && content.includes(goal)) {
+    return { usage, output_text: JSON.stringify({ reached: content.includes('On "Basket'), evidence: "The basket opened with a box inside." }) };
+  }
+  if (params.instructions?.includes(goal)) {
+    const add = content.match(/^\[(\d+)\].*: Add( UNREACHABLE)?$/m);
+    const basket = content.match(/^\[(\d+)\].*: ◫$/m);
+    const tried = content.includes('You did: click "Add"');
+    const blocked = !!add?.[2];
+    const ref = tried ? basket?.[1] : add?.[1];
+    const action = content.includes(": Continue") ? "finished" : !ref || (blocked && tried) ? "leave" : "click";
+    const snag = blocked && !tried ? { kind: "blocked", what: "Tab skips both Add buttons." } : null;
+    return { usage, output_text: JSON.stringify({ action, ref: action === "click" ? Number(ref) : null, text: null, patience: 3, snag,
+      thought: blocked ? "I cannot reach Add with the keyboard." : "I want to see my box in the basket." }) };
+  }
   if (keys.includes("reached")) return { usage, output_text: JSON.stringify({ reached: /Your order is placed/.test(content), evidence: "checked" }) };
   if (keys.includes("issues")) return { usage, output_text: JSON.stringify({ issues: [] }) };
   const n = (content.match(/^\d+\. On /gm) ?? []).length + 1;

@@ -1,4 +1,8 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
+import { POST } from "@/app/api/runs/[id]/retry/route";
+import { firstDifference, options, without } from "@/lib/limits";
+import { makeCrowd } from "@/lib/personas";
+import { describe } from "@/lib/visit";
 import { GET } from "@/app/api/runs/[id]/report/route";
 import { db, rows } from "@/lib/db";
 import { startRun } from "@/lib/runs";
@@ -30,4 +34,41 @@ test("local Markdown quotes untrusted content and links only to an affected repl
   expect(text).toContain("2. `click Add`");
   expect(text).toContain("Use a button");
   expect(text).toContain(`http://localhost:3051/run/${run.id}/visitor/${seats[3].id}?step=1&issue=1`);
+});
+
+test("only real browser constraints change and prompt descriptions stay consistent", () => {
+  const crowd = makeCrowd(7);
+  expect(options(crowd[0])).toEqual([]);
+  expect(options(crowd[4])).toEqual([]);
+  expect(options(crowd[6])).toEqual(["sight", "line"]);
+  expect(without(crowd[6], "line")).toEqual({ ...crowd[6], line: "fast" });
+  expect(describe(without(crowd[3], "hands"))).not.toMatch(/keyboard|wrist/);
+  expect(describe(without(crowd[1], "line"))).not.toMatch(/weak signal|slow/);
+  expect(describe(without(crowd[2], "sight"))).not.toMatch(/glasses|weak/);
+});
+
+test("retries require matching evidence, preserve narrower budgets and survive source deletion", async () => {
+  process.env.PRACTICE_HOSTS = "127.0.0.1:3181";
+  const { run, seats, issues } = await example();
+  const retry = (index: number, change: string, extra = {}) => POST(new Request("http://localhost:3051", {
+    method: "POST", body: JSON.stringify({ issue: issues[0].id, visit: seats[index].id, change, ...extra }),
+  }), { params: Promise.resolve({ id: run.id }) });
+  expect((await retry(1, "line")).status).toBe(409);
+  expect((await retry(3, "line")).status).toBe(409);
+  expect((await retry(3, "hands", { maySubmit: true })).status).toBe(400);
+  await db().query("update runs set budget=0.5, may_submit=true where id=$1", [run.id]);
+  const response = await retry(2, "sight");
+  expect(response.status).toBe(201);
+  const { id } = await response.json();
+  const next = (await snapshot(id))!;
+  expect(next.run).toMatchObject({ budget: 0.5, may_submit: true, source_visit: seats[2].id, source_issue: issues[0].id });
+  expect(next.seats[0].persona).toEqual({ ...seats[2].persona, sight: "sharp" });
+  await db().query("update runs set status='stopped' where id=$1", [id]);
+  const pair = (await snapshot(id))!.pair!;
+  expect(firstDifference(pair.before, pair.before)).toBeNull();
+  expect(firstDifference(pair.before, [])).toBe(1);
+  expect(firstDifference(pair.before, [{ ...pair.before[0], result: "Nothing changed" }])).toBe(1);
+  await db().query("delete from runs where id=$1", [run.id]);
+  expect((await snapshot(id))!.pair).toBeUndefined();
+  expect(await rows("select id from runs")).toEqual([{ id }]);
 });

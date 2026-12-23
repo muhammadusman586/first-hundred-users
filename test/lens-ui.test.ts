@@ -178,3 +178,40 @@ test.skipIf(!up)("a replay opens at the step it was linked to, on a phone", asyn
   await context.close();
   await fetch(`${app}/api/runs/${id}`, { method: "DELETE" });
 }, 200000);
+
+test.skipIf(!up)("copy a snag and retry the affected visitor with a mouse", async () => {
+  const context = await make(375);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
+  const page = await context.newPage();
+  const response = await fetch(app + "/api/runs", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: shop + "/boxes", goal: "Add a box and open the basket.", crowd: 5, maySubmit: false, allowed: true }) });
+  const { id } = await response.json();
+  let next: string | undefined;
+  try {
+    const initial = await finished(id);
+    expect(initial.issues[0]?.title).toBe("Add is out of keyboard reach");
+    await page.goto(`${app}/run/${id}?issue=1`);
+    await page.getByRole("button", { name: "Copy as bug report" }).click();
+    await page.getByText("Report copied").waitFor();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toContain("keyboard only");
+    expect(report).toContain("Use a native button for Add.");
+    expect(report).toContain(`/run/${id}/visitor/${initial.seats[3].id}?step=1`);
+    await page.getByText(/AI spending limit .*1\.00/).waitFor();
+    const start = page.waitForResponse(r => r.url().endsWith("/retry"));
+    await page.getByRole("button", { name: "Retry with a mouse" }).click();
+    next = (await (await start).json()).id;
+    expect(next).toBeTruthy();
+    const result = await finished(next!);
+    expect(result.run).toMatchObject({ goal: initial.run.goal, may_submit: false, url: initial.run.url, budget: 1, crowd: 1 });
+    expect(result.seats[0].persona).toEqual({ ...initial.seats[3].persona, hands: "mouse" });
+    expect(result.seats[0].status).toBe("reached");
+    expect(result.pair.original.status).toBe("left");
+    expect(result.pair.evidence.target).toBe("Add");
+    await page.getByText(/first recorded difference was at step 1/).waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  } finally {
+    await context.close();
+    for (const run of [next, id]) if (run) await fetch(`${app}/api/runs/${run}`, { method: "DELETE" });
+  }
+}, 200000);

@@ -26,7 +26,15 @@ const tempers = {
   careful: "You want prices, rules and reasons to be clear before you commit or share details. If they are not, you hesitate or leave.",
 };
 
-export const describe = (p: Persona) => `You are ${p.name}, ${p.age}. ${p.about}
+function background(p: Persona) {
+  let story = p.about;
+  if (p.hands === "mouse") story = story.replace("Has a wrist injury and moves around with the keyboard only.", "");
+  if (p.sight === "sharp") story = story.replace("Reading glasses are in the other room. Struggles with small or pale text.", "");
+  if (p.line === "fast") story = story.replace(" and weak signal", "");
+  return story;
+}
+
+export const describe = (p: Persona) => `You are ${p.name}, ${p.age}. ${background(p)}
 You are on a ${p.device}${p.line === "slow" ? " with a slow connection" : ""}. ${hands[p.hands]} ${eyes[p.sight]}
 ${tempers[p.temper]}${p.english === "basic" ? " Your English is basic. You know common words only and unusual phrases confuse you." : ""}`;
 

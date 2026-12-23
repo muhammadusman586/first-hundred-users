@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { Groups } from "./Groups";
 import { Issues } from "./Issues";
 import { Journey } from "./Journey";
+import { LimitPair } from "./LimitPair";
 import { LiveWall } from "./LiveWall";
 import { button, Card, CardTitle, Chip, Empty, Meter, PageHeader, Skeleton, Stat } from "./ui";
 import { useRun } from "./useRun";
@@ -20,7 +21,7 @@ const states = { visiting: "Live", reading: "Reading notes", done: "Finished", s
 const moods = { visiting: "brand", reading: "brand", done: "good", stopped: "ok", failed: "bad" } as const;
 
 export function Crowd({ first }: { first: Snapshot }) {
-  const { data: { run, seats, pages, issues }, live, lost } = useRun(first);
+  const { data: { run, seats, pages, issues, pair }, live, lost } = useRun(first);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
@@ -69,6 +70,10 @@ export function Crowd({ first }: { first: Snapshot }) {
       {lost && live && <p role="status" className="mt-4 text-sm text-ok">Lost touch with the visitors. Trying again.</p>}
       {run.problem && <Card role="alert" className="mt-6 flex items-start gap-3 p-4 text-ink-2"><CircleAlert size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-bad" />{run.problem}</Card>}
 
+      {!live && run.changed_limit && (pair && seats[0]
+        ? <LimitPair pair={pair} seat={seats[0]} change={run.changed_limit} runId={run.id} />
+        : <p className="mt-5 text-muted">The original replay is no longer available.</p>)}
+
       <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-6 lg:grid-cols-5">
         <Stat className="md:col-span-3 lg:col-span-1" icon={Flag} tone="green" label="Got there" value={reached} of={run.crowd}><Meter parts={[{ value: reached, mood: "good" }]} max={run.crowd} /></Stat>
         <Stat className="md:col-span-3 lg:col-span-1" icon={DoorOpen} tone="rose" label="Gave up" value={left} of={run.crowd} note={worst?.n > 1 ? <>Most on <span className="break-words">{pageName(worst.page)}</span></> : undefined} />
@@ -87,7 +92,7 @@ export function Crowd({ first }: { first: Snapshot }) {
             <div className="mt-5 grid gap-3">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-16" />)}</div>
           </Card>
         )}
-        {!live && issues.length > 0 && <Issues issues={issues} seats={seats} runId={run.id} crowd={run.crowd} />}
+        {!live && issues.length > 0 && <Issues issues={issues} seats={seats} run={run} />}
         {run.status === "done" && !issues.length && <Empty icon={CircleCheck} tone="green" title="No problems reported" note="AI visitors miss things, so try it with a real person too." />}
         {(run.status === "stopped" || run.status === "failed") && !issues.length && left > 0 && <LastWords seats={seats} runId={run.id} />}
         {been > 0 && (

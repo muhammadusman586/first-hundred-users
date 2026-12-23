@@ -3,7 +3,8 @@ import { getRun } from "./runs";
 import type { Issue, Run, Step, Visit } from "./types";
 
 export type Seat = Omit<Visit, "attempts" | "run_id"> & { steps: number; thought: string | null };
-export type Snapshot = { run: Run; seats: Seat[]; pages: { page: string; visitors: number }[]; issues: Issue[] };
+export type Pair = { original: Visit; title: string; rank: number; evidence: Step; before: Step[]; after: Step[] };
+export type Snapshot = { pair?: Pair; run: Run; seats: Seat[]; pages: { page: string; visitors: number }[]; issues: Issue[] };
 export type PastRun = Pick<Run, "id" | "url" | "goal" | "crowd" | "status" | "created_at"> & { reached: number; gaveUp: number; top: string | null; issues: number };
 
 export async function snapshot(id: string): Promise<Snapshot | undefined> {
@@ -20,7 +21,18 @@ export async function snapshot(id: string): Promise<Snapshot | undefined> {
       left join steps s on s.visit_id = v.id and s.n = (e.item->>'n')::int
     ), '[]'::jsonb) as evidence from issues i where run_id = $1 order by rank`, [id]),
   ]);
-  return run && { run, seats, pages, issues };
+  if (!run) return;
+  const result: Snapshot = { run, seats, pages, issues };
+  if (run.source_visit && run.source_issue && seats[0] && !["visiting", "reading"].includes(run.status)) {
+    const [source] = await rows<Issue & { run_id: string }>("select run_id,rank,title,evidence from issues where id = $1", [run.source_issue]);
+    const point = source?.evidence.find(e => e.visit === run.source_visit);
+    if (point) {
+      const [before, after] = await Promise.all([replay(source.run_id, run.source_visit), replay(id, seats[0].id)]);
+      const evidence = before?.steps.find(s => s.n === point.n);
+      if (before && after && evidence) result.pair = { original: before.visit, title: source.title, rank: source.rank, evidence, before: before.steps, after: after.steps };
+    }
+  }
+  return result;
 }
 
 export const pastRuns = () => rows<PastRun>(`select r.id, r.url, r.goal, r.crowd, r.status, r.created_at,
