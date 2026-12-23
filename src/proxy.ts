@@ -15,8 +15,18 @@ const protect = clerkMiddleware(
   { signInUrl: "/sign-in", signUpUrl: "/sign-up" },
 );
 
-export function proxy(request: NextRequest, event: NextFetchEvent) {
-  return localTestAccount() ? NextResponse.next() : protect(request, event);
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
+  if (localTestAccount()) return NextResponse.next();
+  const response = await protect(request, event);
+  if (
+    response &&
+    response.headers.get("x-middleware-rewrite") === request.url &&
+    request.nextUrl.hostname === "localhost"
+  ) {
+    response.headers.delete("x-middleware-rewrite");
+    response.headers.set("x-middleware-next", "1");
+  }
+  return response;
 }
 
 export const config = {

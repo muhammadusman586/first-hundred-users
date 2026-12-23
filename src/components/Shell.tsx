@@ -1,4 +1,6 @@
-import { requireAccount } from "@/lib/account";
+import { ClerkProvider } from "@clerk/nextjs";
+import { AccountMenu } from "./AccountMenu";
+import { localTestAccount, requireAccount } from "@/lib/account";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -19,11 +21,14 @@ async function Counted() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const menu = (
-    <Suspense fallback={<div className="h-80" />}>
-      <Counted />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className="h-80" />}>
+        <Counted />
+      </Suspense>
+      <AccountMenu />
+    </>
   );
-  return (
+  const content = (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-card p-4 max-lg:hidden">
         <Logo />
@@ -56,5 +61,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+  );
+  return localTestAccount() ? (
+    content
+  ) : (
+    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
+      {content}
+    </ClerkProvider>
   );
 }
