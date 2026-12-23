@@ -1,0 +1,34 @@
+export type Persona = {
+  name: string;
+  age: number;
+  about: string;
+  device: "laptop" | "phone" | "small phone";
+  sight: "sharp" | "weak";
+  hands: "mouse" | "touch" | "keyboard";
+  line: "fast" | "slow";
+  english: "fluent" | "basic";
+  temper: "patient" | "hurried" | "careful";
+  steps: number;
+};
+
+export type RunStatus = "visiting" | "reading" | "done" | "stopped" | "failed";
+export type VisitStatus = "waiting" | "visiting" | "reached" | "left" | "failed" | "stopped";
+export type Box = { x: number; y: number; w: number; h: number; vw: number; vh: number };
+
+export type Run = {
+  id: string; url: string; goal: string; crowd: number; may_submit: boolean; status: RunStatus;
+  budget: number; cost: number; title: string | null; problem: string | null; created_at: string; finished_at: string | null;
+};
+export type Visit = {
+  id: string; run_id: string; seat: number; persona: Persona; status: VisitStatus; attempts: number;
+  ending: string | null; last_page: string | null;
+};
+export type Step = {
+  visit_id: string; n: number; page: string; title: string; thought: string; patience: number; action: string;
+  target: string | null; box: Box | null; result: string | null; snag: string | null; snag_kind: string | null;
+};
+export type Evidence = { visit: string; n: number };
+export type Issue = {
+  id: string; rank: number; title: string; why: string; fix: string; page: string; evidence: Evidence[];
+  visitors: number; stopped: number;
+};

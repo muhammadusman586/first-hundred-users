@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { isPublic, readUrl } from "@/lib/guard";
+import { fromOutside, problem } from "@/lib/http";
+import { startRun } from "@/lib/runs";
+
+const Input = z.object({
+  url: z.string().trim().min(3).max(500),
+  goal: z.string().trim().min(5).max(300),
+  crowd: z.union([z.literal(5), z.literal(10), z.literal(25), z.literal(50), z.literal(100)]),
+  maySubmit: z.boolean(),
+  allowed: z.literal(true),
+});
+
+export async function POST(request: Request) {
+  if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
+  const input = Input.safeParse(await request.json().catch(() => null));
+  if (!input.success) {
+    const field = input.error.issues[0]?.path[0];
+    return problem(field === "goal" ? "Say what visitors should try to do, in a few words." : field === "allowed" ? "Confirm that you may test this website." : "Check the website address.", 400);
+  }
+  let url: URL;
+  try {
+    url = readUrl(input.data.url);
+  } catch {
+    return problem("That is not a website address. Try something like example.com.", 400);
+  }
+  if (!(await isPublic(url))) return problem("Visitors can't reach that address. It has to be a website on the public internet.", 400);
+  const run = await startRun({ ...input.data, url: url.href });
+  return Response.json({ id: run.id }, { status: 201 });
+}

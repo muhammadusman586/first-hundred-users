@@ -1,0 +1,45 @@
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
+
+const closed = new BlockList();
+for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 4], ["240.0.0.0", 4]] as const) closed.addSubnet(net, bits);
+for (const [net, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["64:ff9b::", 96]] as const) closed.addSubnet(net, bits, "ipv6");
+
+export function isPrivate(address: string): boolean {
+  const mapped = address.toLowerCase().match(/^::ffff:(.+)$/)?.[1];
+  if (mapped) return !isIP(mapped) || isPrivate(mapped);
+  return closed.check(address, isIP(address) === 6 ? "ipv6" : "ipv4");
+}
+
+const practice = () => (process.env.PRACTICE_HOSTS ?? "").split(",").filter(Boolean);
+const seen = new Map<string, { address?: string; until: number }>();
+
+export async function publicAddress(url: URL): Promise<string | undefined> {
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (practice().includes(url.host)) return host;
+  const known = seen.get(host);
+  if (known && known.until > Date.now()) return known.address;
+  let address: string | undefined;
+  try {
+    const found = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
+    if (found.every((a) => !isPrivate(a.address))) address = (found.find((a) => a.family === 4) ?? found[0])?.address;
+  } catch {}
+  seen.set(host, { address, until: Date.now() + 30_000 });
+  return address;
+}
+export const isPublic = async (url: URL) => (await publicAddress(url)) !== undefined;
+
+const bare = (host: string) => host.replace(/^www\./, "");
+
+export function sameSite(home: URL, other: URL) {
+  if (isIP(home.hostname)) return home.host === other.host;
+  const base = bare(home.hostname);
+  return bare(other.hostname) === base || other.hostname.endsWith(`.${base}`);
+}
+
+export function readUrl(text: string) {
+  const trimmed = text.trim();
+  const url = new URL(/^[a-z]+:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Not a web address");
+  return url;
+}

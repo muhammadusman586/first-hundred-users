@@ -1,0 +1,24 @@
+import { isId, problem } from "@/lib/http";
+import { listen } from "@/lib/listen";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isId(id)) return problem("Not found", 404);
+  const text = new TextEncoder();
+  let stop = () => {};
+  const body = new ReadableStream({
+    async start(out) {
+      const send = (line: string) => { try { out.enqueue(text.encode(line)); } catch { stop(); } };
+      const quiet = setInterval(() => send(": still here\n\n"), 20_000);
+      const unlisten = await listen((run) => { if (run === id) send("data: changed\n\n"); });
+      stop = () => { clearInterval(quiet); unlisten(); };
+      if (request.signal.aborted) return stop();
+      request.signal.addEventListener("abort", () => { stop(); try { out.close(); } catch {} });
+      send("data: ready\n\n");
+    },
+    cancel: () => stop(),
+  });
+  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store, no-transform" } });
+}

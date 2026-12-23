@@ -1,0 +1,58 @@
+create table if not exists runs (
+  id uuid primary key default gen_random_uuid(),
+  url text not null,
+  goal text not null,
+  crowd int not null,
+  may_submit boolean not null default false,
+  status text not null default 'visiting',
+  budget numeric not null default 2,
+  cost numeric not null default 0,
+  title text,
+  problem text,
+  lease_until timestamptz,
+  created_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+create table if not exists visits (
+  id uuid primary key default gen_random_uuid(),
+  run_id uuid not null references runs on delete cascade,
+  seat int not null,
+  persona jsonb not null,
+  status text not null default 'waiting',
+  attempts int not null default 0,
+  lease_until timestamptz,
+  ending text,
+  last_page text,
+  started_at timestamptz,
+  finished_at timestamptz,
+  unique (run_id, seat)
+);
+create index if not exists visits_waiting on visits (status, lease_until);
+create table if not exists steps (
+  visit_id uuid not null references visits on delete cascade,
+  n int not null,
+  page text not null,
+  title text not null,
+  thought text not null,
+  patience int not null,
+  action text not null,
+  target text,
+  box jsonb,
+  result text,
+  snag text,
+  snag_kind text,
+  at timestamptz not null default now(),
+  primary key (visit_id, n)
+);
+create table if not exists issues (
+  id uuid primary key default gen_random_uuid(),
+  run_id uuid not null references runs on delete cascade,
+  rank int not null,
+  title text not null,
+  why text not null,
+  fix text not null,
+  page text not null,
+  evidence jsonb not null,
+  visitors int not null,
+  stopped int not null
+);

@@ -1,0 +1,38 @@
+import OpenAI from "openai";
+import type { ResponseInputContent } from "openai/resources/responses/responses";
+import { z } from "zod";
+
+const price = {
+  "gpt-6-luna": [0.1, 0.01, 0.5],
+  "gpt-6.1-terra": [1, 0.05, 5],
+  "gpt-6.2-sol": [2, 0.1, 10],
+} as const;
+export type Model = keyof typeof price;
+
+let client: OpenAI | undefined;
+const openai = () => (client ??= new OpenAI({ timeout: 60_000, maxRetries: 3 }));
+
+export const picture = (jpeg: Buffer): ResponseInputContent => ({ type: "input_image", detail: "high", image_url: `data:image/jpeg;base64,${jpeg.toString("base64")}` });
+export const words = (text: string): ResponseInputContent => ({ type: "input_text", text });
+
+export async function ask<T extends z.ZodType>(model: Model, schema: T, rules: string, content: ResponseInputContent[], effort: "low" | "medium" = "low"): Promise<{ answer: z.infer<T>; cost: number }> {
+  let cost = 0;
+  for (let attempt = 0; ; attempt++) {
+    const response = await openai().responses.create({
+      model, reasoning: { effort }, store: false, instructions: rules,
+      input: [{ role: "user", content }],
+      text: { format: { type: "json_schema", name: "answer", strict: true, schema: z.toJSONSchema(schema) as Record<string, unknown> } },
+    });
+    const usage = response.usage;
+    if (usage) {
+      const [fresh, cached, out] = price[model];
+      const reused = usage.input_tokens_details?.cached_tokens ?? 0;
+      cost += ((usage.input_tokens - reused) * fresh + reused * cached + usage.output_tokens * out) / 1e6;
+    }
+    try {
+      return { answer: schema.parse(JSON.parse(response.output_text)), cost };
+    } catch (error) {
+      if (attempt) throw error;
+    }
+  }
+}
