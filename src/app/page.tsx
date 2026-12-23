@@ -36,11 +36,11 @@ const questions = [
   ],
   [
     "What do I need to start?",
-    "A free account and the address of your website. Your visits are private to your account.",
+    "A free account, your own OpenAI API key and your website address. Your visits are private to your account.",
   ],
   [
     "What does it cost?",
-    "Roughly 2 to 3 US cents of AI use for each visitor in our tests. You see a spending limit before you start.",
+    "You pay OpenAI directly. In our tests, each visitor cost about 2 to 4 US cents. You see a spending limit before you start.",
   ],
   [
     "Will visitors send forms or place orders?",
