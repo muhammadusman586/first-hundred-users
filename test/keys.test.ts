@@ -9,7 +9,7 @@ import { POST as start } from "@/app/api/runs/route";
 import { POST as again } from "@/app/api/runs/[id]/again/route";
 import { GET as live } from "@/app/api/runs/[id]/live/route";
 import { launch } from "@/lib/browser";
-import { generate } from "@/lib/provider";
+import { generate, VisitEnded } from "@/lib/provider";
 import { DELETE, PUT } from "@/app/api/key/route";
 import { db, rows } from "@/lib/db";
 import { keyStatus, readKey, saveKey, removeKey } from "@/lib/keys";
@@ -20,6 +20,8 @@ const key = "planted-" + randomBytes(18).toString("hex");
 const port = Number(process.env.TEST_PORT ?? 3091) + 70;
 const base = `http://127.0.0.1:${port}`;
 let status = 200;
+let retryAfter = "0";
+let recoverAt = 0;
 let code = "";
 const sent: string[] = [];
 const server = createServer((request, response) => {
@@ -34,6 +36,23 @@ const server = createServer((request, response) => {
     response.end("<h1>Hello</h1>");
     return;
   }
+  if (recoverAt && sent.length === recoverAt) {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        object: "response",
+        output: [
+          {
+            type: "message",
+            role: "assistant",
+            content: [{ type: "output_text", text: '{"issues":[]}' }],
+          },
+        ],
+      }),
+    );
+    return;
+  }
+  response.setHeader("retry-after", retryAfter);
   response.writeHead(status, { "content-type": "application/json" });
   response.end(
     JSON.stringify(
@@ -59,6 +78,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   sent.length = 0;
+  retryAfter = "0";
+  recoverAt = 0;
   await db().query("delete from runs");
   status = 200;
   code = "";
@@ -236,4 +257,87 @@ test("short rate limits retry twice at most", async () => {
     reason: "limited",
   });
   expect(load).toHaveBeenCalledTimes(3);
+});
+
+test.each([429, 503])(
+  "visitor %i retries locally then returns to the queue without stopping peers",
+  async (http) => {
+    await saveKey(owner, key);
+    const run = await startRun(owner, visit);
+    const browser = await launch();
+    try {
+      status = http;
+      await walk(browser, (await claim())!);
+      expect(sent.length).toBe(3);
+      expect((await snapshot(owner, run.id))?.run.status).toBe("visiting");
+      expect((await claim())?.attempts).toBe(2);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.each([
+  [400, "request"],
+  [404, "model"],
+] as const)("a %i fails only one visitor with no retry", async (http, reason) => {
+  await saveKey(owner, key);
+  const run = await startRun(owner, visit);
+  const browser = await launch();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    status = http;
+    await walk(browser, (await claim())!);
+    expect(sent.length).toBe(1);
+    const result = await snapshot(owner, run.id);
+    expect(result?.run.status).toBe("visiting");
+    expect(result?.seats[0]).toMatchObject({
+      status: "failed",
+      ending: expect.stringContaining(reason),
+    });
+    expect(result?.seats[1].status).toBe("waiting");
+    expect(JSON.stringify(log.mock.calls)).toContain(reason);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(key);
+  } finally {
+    log.mockRestore();
+    await browser.close();
+  }
+});
+
+test("retry-after controls the delay and a stop cancels the next request", async () => {
+  status = 429;
+  retryAfter = "0.1";
+  const active = vi.fn(async () => false);
+  const before = Date.now();
+  const read = vi.fn(async () => key);
+  await expect(generate({ read, active }, (client) => client.models.list())).rejects.toBeInstanceOf(
+    VisitEnded,
+  );
+  expect(Date.now() - before).toBeGreaterThanOrEqual(95);
+  expect(read).toHaveBeenCalledTimes(1);
+  retryAfter = "45";
+  await expect(generate(read, (client) => client.models.list())).rejects.toMatchObject({
+    reason: "limited",
+    retryAfter: 45000,
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+test.each([429, 500])("grouping recovers from %i without replaying visitors", async (http) => {
+  await saveKey(owner, key);
+  const run = await startRun(owner, visit);
+  await db().query("update visits set status = 'left' where run_id = $1", [run.id]);
+  await db().query(
+    `insert into steps (visit_id, n, page, title, thought, patience, action, snag)
+ select id, 1, '/', 'Home', 'Oops', 1, 'leave', 'Lost' from visits where run_id = $1`,
+    [run.id],
+  );
+  status = http;
+  recoverAt = 4;
+  await wrapUp();
+  expect(sent.length).toBe(3);
+  expect((await snapshot(owner, run.id))?.run.status).toBe("reading");
+  await wrapUp();
+  expect(sent.length).toBe(4);
+  expect((await snapshot(owner, run.id))?.run.status).toBe("done");
 });

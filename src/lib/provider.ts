@@ -1,6 +1,8 @@
 import OpenAI from "openai";
 
 const messages = {
+  request: "OpenAI could not accept this request. Check the model and request settings.",
+  model: "This OpenAI model is unavailable to your account. Check model access.",
   missing: "Add your OpenAI API key in Settings before starting a visit.",
   invalid: "OpenAI rejected this key. Check it or replace it in Settings.",
   denied: "This key does not have permission for that OpenAI request.",
@@ -12,7 +14,18 @@ const messages = {
 };
 
 export class KeyError extends Error {
-  constructor(readonly reason: keyof typeof messages) {
+  get transient() {
+    return this.reason === "limited" || this.reason === "unavailable";
+  }
+
+  get stopsRun() {
+    return ["missing", "invalid", "denied", "credit", "vault", "removed"].includes(this.reason);
+  }
+
+  constructor(
+    readonly reason: keyof typeof messages,
+    readonly retryAfter?: number,
+  ) {
     super(messages[reason]);
   }
 }
@@ -28,8 +41,18 @@ export function providerError(error: unknown) {
     )
   )
     return new KeyError("credit");
-  if (status === 429) return new KeyError("limited");
-  return new KeyError("unavailable");
+  if (status === 404 || code === "model_not_found") return new KeyError("model");
+  if (status && status >= 400 && status < 500 && status !== 429 && status !== 408)
+    return new KeyError("request");
+  const header = (error as { headers?: Headers })?.headers?.get?.("retry-after")?.trim();
+  const wait =
+    header && /^\d+(\.\d+)?$/.test(header)
+      ? Number(header) * 1000
+      : Date.parse(header ?? "") - Date.now();
+  return new KeyError(
+    status === 429 ? "limited" : "unavailable",
+    Number.isFinite(wait) ? Math.max(0, wait) : undefined,
+  );
 }
 
 export async function requestWithKey<T>(
@@ -53,16 +76,29 @@ export async function requestWithKey<T>(
   }
 }
 
-export type KeySource = () => Promise<string>;
+export type KeySource =
+  (() => Promise<string>) | { read: () => Promise<string>; active: () => Promise<boolean> };
 
-export async function generate<T>(load: KeySource, send: (client: OpenAI) => Promise<T>) {
+export class VisitEnded extends Error {}
+
+export async function generate<T>(source: KeySource, send: (client: OpenAI) => Promise<T>) {
+  const load = typeof source === "function" ? source : source.read;
+  let remaining = 30000;
   for (let n = 0; ; n++) {
     const key = await load();
     try {
       return await requestWithKey(key, send);
     } catch (error) {
-      if (!(error instanceof KeyError) || error.reason !== "limited" || n >= 2) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** n));
+      if (!(error instanceof KeyError) || !error.transient || n >= 2) throw error;
+      const delay =
+        error.retryAfter ?? Math.min(remaining, Math.ceil((1 + Math.random()) * 3000 * 2 ** n));
+      if (delay > remaining || remaining <= 0) throw error;
+      remaining -= delay;
+      const until = Date.now() + delay;
+      do {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(1000, until - Date.now())));
+        if (typeof source !== "function" && !(await source.active())) throw new VisitEnded();
+      } while (Date.now() < until);
     }
   }
 }
