@@ -1,4 +1,4 @@
-import { Eye, Hourglass, Keyboard, Languages, Laptop, ShieldQuestion, Smartphone, WifiLow, type LucideIcon } from "lucide-react";
+import { Eye, Hourglass, Keyboard, Languages, Laptop, ShieldQuestion, Smartphone, Wifi, type LucideIcon } from "lucide-react";
 import type { Persona, VisitStatus } from "@/lib/types";
 
 export const pageName = (path: string) => (path === "/" ? "Front page" : path);
@@ -10,7 +10,7 @@ export type Limit = { id: string; label: string; who: string; icon: LucideIcon; 
 export const limits: Limit[] = [
   { id: "keyboard", label: "Keyboard only", who: "keyboard", icon: Keyboard, has: (p) => p.hands === "keyboard" },
   { id: "sight", label: "Weak eyesight", who: "weak eyesight", icon: Eye, has: (p) => p.sight === "weak" },
-  { id: "slow", label: "Slow connection", who: "slow connection", icon: WifiLow, has: (p) => p.line === "slow" },
+  { id: "slow", label: "Slow connection", who: "slow connection", icon: Wifi, has: (p) => p.line === "slow" },
   { id: "english", label: "Basic English", who: "basic English", icon: Languages, has: (p) => p.english === "basic" },
   { id: "phone", label: "On a phone", who: "phone", icon: Smartphone, has: (p) => p.device !== "laptop" },
   { id: "hurried", label: "In a hurry", who: "hurried", icon: Hourglass, has: (p) => p.temper === "hurried" },
