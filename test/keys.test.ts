@@ -8,7 +8,7 @@ import { snapshot } from "@/lib/views";
 import { POST as start } from "@/app/api/runs/route";
 import { POST as again } from "@/app/api/runs/[id]/again/route";
 import { GET as live } from "@/app/api/runs/[id]/live/route";
-import { launch } from "@/lib/browser";
+import { inside, launch } from "@/lib/browser";
 import { generate, VisitEnded } from "@/lib/provider";
 import { DELETE, PUT } from "@/app/api/key/route";
 import { db, rows } from "@/lib/db";
@@ -206,7 +206,7 @@ test("parallel owners send independent keys, stop on no credit and never expose 
     });
     status = 429;
     code = "insufficient_quota";
-    await Promise.all(jobs.map((job) => walk(browser, job)));
+    await Promise.all(jobs.map((job) => walk(inside(browser), job)));
     expect(sent.sort()).toEqual(["Bearer " + key, "Bearer " + key + "other"].sort());
     expect(await claim()).toBeUndefined();
     for (const [who, id] of [
@@ -285,7 +285,7 @@ test.each([429, 503])(
     const browser = await launch();
     try {
       status = http;
-      await walk(browser, (await claim())!);
+      await walk(inside(browser), (await claim())!);
       expect(sent.length).toBe(3);
       expect((await snapshot(owner, run.id))?.run.status).toBe("visiting");
       expect((await claim())?.attempts).toBe(2);
@@ -305,7 +305,7 @@ test.each([
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     status = http;
-    await walk(browser, (await claim())!);
+    await walk(inside(browser), (await claim())!);
     expect(sent.length).toBe(1);
     const result = await snapshot(owner, run.id);
     expect(result?.run.status).toBe("visiting");
