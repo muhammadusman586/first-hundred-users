@@ -313,6 +313,11 @@ test.skipIf(!up)(
     try {
       const initial = await finished(id);
       expect(initial.issues[0]?.title).toBe("Add is out of keyboard reach");
+      await page.goto(`${app}/run/${id}/compare`);
+      await page.getByRole("heading", { name: "No earlier visit to compare with" }).waitFor();
+      await page.getByRole("link", { name: "Open visit" }).press("Enter");
+      await page.waitForURL(`${app}/run/${id}#visit-again`);
+      await page.getByRole("button", { name: "Visit again" }).waitFor();
       await page.goto(`${app}/run/${id}?issue=1`);
       await page.getByRole("button", { name: "Copy as bug report" }).click();
       await page.getByText("Report copied").waitFor();
