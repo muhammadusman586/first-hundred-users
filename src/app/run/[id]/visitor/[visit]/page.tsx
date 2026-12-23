@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Replay } from "@/components/Replay";
@@ -15,6 +16,7 @@ export default async function VisitorPage({
   params: Promise<{ id: string; visit: string }>;
   searchParams: Promise<{ step?: string; issue?: string }>;
 }) {
+  await requireAccount();
   const [{ id, visit }, { step, issue }] = await Promise.all([params, searchParams]);
   if (!isId(id) || !isId(visit)) notFound();
   const [run, found] = await Promise.all([getRun(id), replay(id, visit)]);

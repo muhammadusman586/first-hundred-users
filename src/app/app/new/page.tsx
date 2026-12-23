@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import { Title } from "@/components/dash/Results";
 import { NewVisit } from "@/components/NewVisit";
@@ -10,6 +11,7 @@ export default async function New({
 }: {
   searchParams: Promise<{ url?: string; goal?: string }>;
 }) {
+  await requireAccount();
   const { url, goal } = await searchParams;
   return (
     <div className="grid gap-6">

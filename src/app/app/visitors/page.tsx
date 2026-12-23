@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
@@ -14,6 +15,7 @@ export default async function Visitors({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
+  await requireAccount();
   const [everything, { site }] = await Promise.all([trips(), searchParams]);
   const all = only(everything, site);
   const left = guestsOf(all)

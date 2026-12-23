@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import { NoVisits, Panel, ProblemRows, SiteFilter, Title } from "@/components/dash/Results";
 import { latest, only, problems, sites, trips } from "@/lib/overview";
@@ -10,6 +11,7 @@ export default async function Problems({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
+  await requireAccount();
   const [everything, { site }] = await Promise.all([trips(), searchParams]);
   const all = only(everything, site);
   const found = await problems(all);

@@ -23,6 +23,7 @@
     ]
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
     "concurrently": "^10.1.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",

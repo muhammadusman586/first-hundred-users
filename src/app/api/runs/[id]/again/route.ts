@@ -1,8 +1,10 @@
+import { account, unauthorized } from "@/lib/account";
 import { isPublic, readUrl } from "@/lib/guard";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { getRun, repeatRun } from "@/lib/runs";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
   const original = isId(id) && (await getRun(id));

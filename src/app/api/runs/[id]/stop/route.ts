@@ -1,7 +1,9 @@
+import { account, unauthorized } from "@/lib/account";
 import { db, tell } from "@/lib/db";
 import { fromOutside, isId, problem } from "@/lib/http";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
   if (!isId(id)) return problem("Not found", 404);

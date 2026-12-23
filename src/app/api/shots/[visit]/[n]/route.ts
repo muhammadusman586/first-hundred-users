@@ -1,3 +1,4 @@
+import { account, unauthorized } from "@/lib/account";
 import { readFile } from "node:fs/promises";
 import { rows } from "@/lib/db";
 import { fromOutside, isId, problem } from "@/lib/http";
@@ -7,6 +8,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ visit: string; n: string }> },
 ) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { visit, n } = await params;
   if (!isId(visit) || !/^\d{1,3}$/.test(n)) return problem("Not found", 404);
