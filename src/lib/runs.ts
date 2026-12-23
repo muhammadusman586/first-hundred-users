@@ -1,28 +1,33 @@
+import { cache } from "react";
 import { db, rows } from "./db";
 import { visitBudget } from "./policy";
 import { makeCrowd } from "./personas";
 import type { Run } from "./types";
 
-export async function startRun(input: {
-  url: string;
-  goal: string;
-  crowd: number;
-  maySubmit: boolean;
-  budget?: number;
-}) {
+export async function startRun(
+  owner: string,
+  input: {
+    url: string;
+    goal: string;
+    crowd: number;
+    maySubmit: boolean;
+    budget?: number;
+  },
+) {
   const client = await db().connect();
   try {
     await client.query("begin");
     const {
       rows: [run],
     } = await client.query(
-      "insert into runs (url, goal, crowd, may_submit, budget) values ($1,$2,$3,$4,$5) returning *",
+      "insert into runs (url, goal, crowd, may_submit, budget, owner_id) values ($1,$2,$3,$4,$5,$6) returning *",
       [
         input.url,
         input.goal,
         input.crowd,
         input.maySubmit,
         input.budget ?? visitBudget(input.crowd),
+        owner,
       ],
     );
     await client.query(
@@ -39,17 +44,19 @@ export async function startRun(input: {
   }
 }
 
-export const getRun = async (id: string) =>
-  (await rows<Run>("select * from runs where id = $1", [id]))[0];
+export const getRun = cache(
+  async (owner: string, id: string) =>
+    (await rows<Run>("select * from runs where id = $1 and owner_id = $2", [id, owner]))[0],
+);
 
-export async function repeatRun(id: string) {
+export async function repeatRun(owner: string, id: string) {
   const [run] = await rows<Run>(
     `
     with original as (
-      select * from runs where id = $1 and status = 'done' for share
+      select * from runs where id = $1 and owner_id = $2 and status = 'done' for share
     ), next_run as (
-      insert into runs (previous_id, url, goal, crowd, may_submit, budget)
-      select id, url, goal, crowd, may_submit, budget from original
+      insert into runs (previous_id, url, goal, crowd, may_submit, budget,owner_id)
+      select id, url, goal, crowd, may_submit, budget,owner_id from original
       where (select array_agg(seat order by seat) from visits where run_id = original.id)
           = array(select generate_series(1, original.crowd))
       returning *
@@ -58,7 +65,7 @@ export async function repeatRun(id: string) {
       select r.id, v.seat, v.persona from next_run r join visits v on v.run_id = r.previous_id
     )
     select * from next_run`,
-    [id],
+    [id, owner],
   );
   return run;
 }

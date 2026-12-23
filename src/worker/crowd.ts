@@ -14,7 +14,7 @@ export async function claim(): Promise<(Visit & { run: Run }) | undefined> {
     update visits set status = 'visiting', attempts = attempts + 1, lease_until = now() + interval '${LEASE}', started_at = now()
     where id = (
       select v.id from visits v join runs r on r.id = v.run_id
-      where r.status = 'visiting' and r.cost < r.budget
+      where r.owner_id is not null and r.status = 'visiting' and r.cost < r.budget
         and (v.status = 'waiting' or (v.status = 'visiting' and v.lease_until < now() and v.attempts < ${attempts}))
       order by r.created_at, v.seat limit 1 for update of v skip locked
     ) returning *`);
@@ -126,14 +126,14 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
 
 export async function wrapUp() {
   await db().query(
-    `update visits v set status = 'failed', ending = 'The browser stopped working', lease_until = null where status = 'visiting' and lease_until < now() and attempts >= ${attempts}`,
+    `update visits v set status = 'failed', ending = 'The browser stopped working', lease_until = null where status = 'visiting' and lease_until < now() and attempts >= ${attempts} and run_id in (select id from runs where owner_id is not null)`,
   );
   await db().query(
-    "update visits v set status = 'stopped', lease_until = null from runs r where r.id = v.run_id and v.status in ('waiting','visiting') and (r.status <> 'visiting' or r.cost >= r.budget)",
+    "update visits v set status = 'stopped', lease_until = null from runs r where r.id = v.run_id and r.owner_id is not null and v.status in ('waiting','visiting') and (r.status <> 'visiting' or r.cost >= r.budget)",
   );
-  const [run] = await rows<Run>(`
+  const [run] = await rows<Run & { owner_id: string }>(`
     update runs set status = 'reading', lease_until = now() + interval '3 minutes' where id = (
-      select r.id from runs r where (r.status = 'visiting' or (r.status = 'reading' and r.lease_until < now()))
+      select r.id from runs r where r.owner_id is not null and (r.status = 'visiting' or (r.status = 'reading' and r.lease_until < now()))
         and not exists (select 1 from visits v where v.run_id = r.id and v.status in ('waiting', 'visiting'))
       limit 1 for update skip locked
     ) returning *`);
@@ -161,7 +161,10 @@ export async function wrapUp() {
       [run.id],
     );
     const previous = run.previous_id
-      ? await rows<Issue>("select * from issues where run_id = $1 order by rank", [run.previous_id])
+      ? await rows<Issue>(
+          "select i.* from issues i join runs r on r.id=i.run_id where i.run_id = $1 and r.owner_id=$2 order by i.rank",
+          [run.previous_id, run.owner_id],
+        )
       : [];
     if (full && steps.some((step) => step.snag)) {
       await db().query(

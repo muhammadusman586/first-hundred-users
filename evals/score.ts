@@ -14,8 +14,18 @@ const crowd = Number(process.argv[2] ?? 10);
 const servers = [await serve(true, port), await serve(false, port + 1)];
 const browser = await launch();
 const started = Date.now();
-const broken = await startRun({ url: `http://127.0.0.1:${port}`, goal, crowd, maySubmit: true });
-const clean = await startRun({ url: `http://127.0.0.1:${port + 1}`, goal, crowd, maySubmit: true });
+const broken = await startRun("evaluation", {
+  url: `http://127.0.0.1:${port}`,
+  goal,
+  crowd,
+  maySubmit: true,
+});
+const clean = await startRun("evaluation", {
+  url: `http://127.0.0.1:${port + 1}`,
+  goal,
+  crowd,
+  maySubmit: true,
+});
 
 const lane = async () => {
   for (let job = await claim(); job; job = await claim()) await walk(browser, job);
@@ -38,7 +48,7 @@ const Match = z.object({
 });
 
 for (const { id } of [broken, clean]) {
-  const run = await getRun(id);
+  const run = await getRun("evaluation", id);
   const visits = await rows<Visit>("select * from visits where run_id = $1 order by seat", [id]);
   const issues = await rows<Issue>("select * from issues where run_id = $1 order by rank", [id]);
   console.log(

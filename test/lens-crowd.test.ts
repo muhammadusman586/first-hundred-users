@@ -66,7 +66,7 @@ beforeEach(async () => {
 });
 
 test("a visit can be stopped and then deleted, and its screenshots go with it", async () => {
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
+  const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
   const walking = walk(browser, job);
   await until(
@@ -84,7 +84,7 @@ test("a visit can be stopped and then deleted, and its screenshots go with it", 
 
 test("deleting a stopped visit while a visitor is mid-step leaves no screenshots behind", async () => {
   fake.delay = 1500;
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
+  const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
   const walking = walk(browser, job);
   await until(async () => fake.calls >= 2);
@@ -99,7 +99,7 @@ test("deleting a stopped visit while a visitor is mid-step leaves no screenshots
 
 test("a visitor sent home records nothing more", async () => {
   fake.delay = 1200;
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
+  const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
   const walking = walk(browser, job);
   await until(async () => fake.calls >= 2);
@@ -118,7 +118,7 @@ test("a visitor sent home records nothing more", async () => {
 });
 
 test("a visit that is still running cannot be deleted", async () => {
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
+  const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   expect((await DELETE(ask(`/api/runs/${run.id}`, "DELETE"), context(run.id))).status).toBe(409);
   expect(await rows("select 1 from runs where id = $1", [run.id])).toHaveLength(1);
 });
@@ -126,7 +126,7 @@ test("a visit that is still running cannot be deleted", async () => {
 test("money spent on an answer that could not be read is still counted", async () => {
   fake.broken = true;
   fake.tokens = { input: 100000, output: 1000 };
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
+  const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
   await walk(browser, job);
   const [after] = await rows<{ cost: number }>("select cost from runs where id = $1", [run.id]);
@@ -136,7 +136,7 @@ test("money spent on an answer that could not be read is still counted", async (
 test("the spending limit stops new visitors and the overshoot is at most one answer per visitor in the room", async () => {
   fake.tokens = { input: 10000, output: 100 };
   const each = 10000 * 1e-6 + 100 * 5e-6;
-  const run = await startRun({ url, goal, crowd: 25, maySubmit: true, budget: 0.05 });
+  const run = await startRun("user_test", { url, goal, crowd: 25, maySubmit: true, budget: 0.05 });
   const lane = async () => {
     for (let job = await claim(); job; job = await claim()) await walk(browser, job);
   };
@@ -171,7 +171,7 @@ test("a page that is not the app's own cannot start a visit through a rebound na
 });
 
 test("a page that is not the app's own cannot delete a visit through a rebound name", async () => {
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
+  const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   await db().query("update runs set status = 'done' where id = $1", [run.id]);
   const request = new Request("http://evil.example:3050/api/runs/x", {
     method: "DELETE",
@@ -229,7 +229,13 @@ test("live updates carry on after the database connection is cut", async () => {
 });
 
 test("grouping cannot start when its input would exhaust the remaining budget", async () => {
-  const run = await startRun({ url, goal, crowd: 5, maySubmit: false, budget: 0.0001 });
+  const run = await startRun("user_test", {
+    url,
+    goal,
+    crowd: 5,
+    maySubmit: false,
+    budget: 0.0001,
+  });
   await db().query("update visits set status = 'left', last_page = '/' where run_id = $1", [
     run.id,
   ]);
@@ -246,7 +252,7 @@ test("grouping cannot start when its input would exhaust the remaining budget", 
 });
 
 test("an expired visitor cannot record a step or revive its lease", async () => {
-  const run = await startRun({ url, goal, crowd: 1, maySubmit: false });
+  const run = await startRun("user_test", { url, goal, crowd: 1, maySubmit: false });
   const job = (await claim())!;
   await db().query("update visits set lease_until = now() - interval '1 second' where id = $1", [
     job.id,

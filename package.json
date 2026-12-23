@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "concurrently -k -n web,crowd \"next start -H 127.0.0.1 -p 3050\" \"pnpm worker\"",
     "worker": "tsx --env-file-if-exists=.env.local src/worker/main.ts",
+    "claim": "tsx --env-file-if-exists=.env.local db/claim.ts",
     "db:setup": "tsx --env-file-if-exists=.env.local db/setup.ts",
     "practice-site": "tsx fixtures/serve.ts",
     "score": "tsx --env-file-if-exists=.env.local evals/score.ts",

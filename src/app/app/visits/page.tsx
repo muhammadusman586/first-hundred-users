@@ -14,8 +14,8 @@ export default async function Visits({
 }: {
   searchParams: Promise<{ site?: string; page?: string }>;
 }) {
-  await requireAccount();
-  const [everything, { site, page }] = await Promise.all([trips(), searchParams]);
+  const owner = await requireAccount();
+  const [everything, { site, page }] = await Promise.all([trips(owner), searchParams]);
   const all = only(everything, site);
   const last = Math.max(1, Math.ceil(all.length / size));
   const now = Math.min(last, Math.max(1, Math.trunc(Number(page)) || 1));

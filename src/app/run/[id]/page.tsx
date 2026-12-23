@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Visit" };
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAccount();
+  const owner = await requireAccount();
   const { id } = await params;
-  const first = isId(id) && (await snapshot(id));
+  const first = isId(id) && (await snapshot(owner, id));
   if (!first) notFound();
   return <Crowd first={JSON.parse(JSON.stringify(first))} />;
 }

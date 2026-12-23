@@ -11,10 +11,10 @@ export default async function Problems({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
-  await requireAccount();
-  const [everything, { site }] = await Promise.all([trips(), searchParams]);
+  const owner = await requireAccount();
+  const [everything, { site }] = await Promise.all([trips(owner), searchParams]);
   const all = only(everything, site);
-  const found = await problems(all);
+  const found = await problems(owner, all);
   const count = (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`;
   return (
     <div className="stagger grid gap-5">

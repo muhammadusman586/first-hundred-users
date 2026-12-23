@@ -22,8 +22,8 @@ export default async function Overview({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
-  await requireAccount();
-  const everything = await trips();
+  const owner = await requireAccount();
+  const everything = await trips(owner);
   const { site } = await searchParams;
   const all = only(everything, site);
   const title = (
@@ -36,7 +36,7 @@ export default async function Overview({
         <NoVisits />
       </div>
     );
-  const found = await problems(all);
+  const found = await problems(owner, all);
   const crowds = all.filter((t) => !t.single);
   const reached = crowds.reduce((n, t) => n + t.reached, 0);
   const gaveUp = crowds.reduce((n, t) => n + t.gaveUp, 0);

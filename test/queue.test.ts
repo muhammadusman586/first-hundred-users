@@ -12,7 +12,12 @@ beforeEach(async () => {
 });
 afterAll(() => db().end());
 const start = (crowd = 5) =>
-  startRun({ url: "https://example.com", goal: "Look around", crowd, maySubmit: false });
+  startRun("user_test", {
+    url: "https://example.com",
+    goal: "Look around",
+    crowd,
+    maySubmit: false,
+  });
 
 test("two workers never get the same visitor", async () => {
   await start(10);
@@ -58,7 +63,7 @@ const send = (id: string, site = "same-origin") =>
   );
 
 test("repeat rejects outside, invalid, missing, unfinished, private and incomplete runs", async () => {
-  const run = await startRun({
+  const run = await startRun("user_test", {
     url: "http://127.0.0.1/",
     goal: "Find fruit",
     crowd: 5,
@@ -71,14 +76,14 @@ test("repeat rejects outside, invalid, missing, unfinished, private and incomple
   await db().query("update runs set status = 'done'");
   expect((await send(run.id)).status).toBe(400);
   await db().query("delete from visits where seat = 3");
-  expect(await repeatRun(run.id)).toBeUndefined();
+  expect(await repeatRun("user_test", run.id)).toBeUndefined();
   expect(await rows("select id from runs")).toHaveLength(1);
-  expect(await comparison(run.id)).toBeUndefined();
-  expect(await comparison("invalid")).toBeUndefined();
+  expect(await comparison("user_test", run.id)).toBeUndefined();
+  expect(await comparison("user_test", "invalid")).toBeUndefined();
 });
 
 test("repeat copies the stored crowd, permission and limit with fresh visits, even for repeated names", async () => {
-  const run = await startRun({
+  const run = await startRun("user_test", {
     url: "https://8.8.8.8/",
     goal: "Find fruit",
     crowd: 100,
@@ -89,7 +94,7 @@ test("repeat copies the stored crowd, permission and limit with fresh visits, ev
   await db().query(
     "update visits set status = 'left', persona = jsonb_set(persona, '{age}', '41') where seat = 1",
   );
-  const next = await repeatRun(run.id);
+  const next = await repeatRun("user_test", run.id);
   expect(next).toMatchObject({
     previous_id: run.id,
     url: run.url,
@@ -100,8 +105,8 @@ test("repeat copies the stored crowd, permission and limit with fresh visits, ev
     cost: 0,
     status: "visiting",
   });
-  const before = (await snapshot(run.id))!,
-    after = (await snapshot(next.id))!;
+  const before = (await snapshot("user_test", run.id))!,
+    after = (await snapshot("user_test", next.id))!;
   after.seats.reverse();
   const pairs = pairSeats(before, after)!;
   expect(pairs).toHaveLength(100);
@@ -115,13 +120,13 @@ test("repeat copies the stored crowd, permission and limit with fresh visits, ev
   ).toBe(true);
   after.seats[0].persona.age++;
   expect(pairSeats(before, after)).toBeUndefined();
-  expect(await comparison(next.id)).toBeUndefined();
+  expect(await comparison("user_test", next.id)).toBeUndefined();
   await db().query("delete from runs where id = $1", [run.id]);
-  expect((await snapshot(next.id))?.run.previous_id).toBeNull();
+  expect((await snapshot("user_test", next.id))?.run.previous_id).toBeNull();
 });
 
 test("a stubbed review links recorded evidence across runs and counts each changed seat once", async () => {
-  const run = await startRun({
+  const run = await startRun("user_test", {
     url: "https://8.8.8.8/",
     goal: "Find fruit",
     crowd: 5,
@@ -159,7 +164,7 @@ test("a stubbed review links recorded evidence across runs and counts each chang
     const [child] = await rows<{ id: string }>("select id from runs where previous_id = $1", [
       run.id,
     ]);
-    const result = (await comparison(child.id))!;
+    const result = (await comparison("user_test", child.id))!;
     expect(result.before.issues[0].suggested_rank).toBeNull();
     expect(result.after.run).toMatchObject({ crowd: 5, may_submit: false });
     expect(result.changed).toHaveLength(1);
@@ -176,7 +181,7 @@ test("a stubbed review links recorded evidence across runs and counts each chang
       box: null,
     });
     expect(result.after.pages).toEqual([{ page: "/cart", visitors: 1 }]);
-    expect((await pastRuns()).find((r) => r.id === child.id)).toMatchObject({
+    expect((await pastRuns("user_test")).find((r) => r.id === child.id)).toMatchObject({
       gaveUp: 4,
       top: "Cannot pay",
     });
