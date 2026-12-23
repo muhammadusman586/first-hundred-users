@@ -32,6 +32,7 @@ services:
     pull_policy: never
     init: true
     environment:
+      KEY_SECRET: ${KEY_SECRET:?Set KEY_SECRET in .env}
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/first_hundred_users
     ports:
       - 127.0.0.1:${WEB_PORT:-3050}:3050
@@ -54,7 +55,7 @@ services:
     init: true
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/first_hundred_users
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      KEY_SECRET: ${KEY_SECRET:?Set KEY_SECRET in .env}
       CROWD_AT_ONCE: ${CROWD_AT_ONCE:-3}
     volumes:
       - screenshots:/app/data

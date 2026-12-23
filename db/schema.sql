@@ -64,3 +64,12 @@ alter table runs add column if not exists source_issue uuid references issues(id
 alter table runs add column if not exists changed_limit text;
 alter table runs add column if not exists owner_id text;
 create index if not exists runs_owner_created on runs (owner_id, created_at desc);
+
+create table if not exists api_keys (
+  owner_id text primary key,
+  encrypted_value bytea not null,
+  last4 text not null check (length(last4) = 4),
+  secret_version integer not null default 1,
+  created_at timestamptz not null default now(),
+  checked_at timestamptz not null default now()
+);
