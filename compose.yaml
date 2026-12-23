@@ -1,0 +1,73 @@
+name: first-hundred-users
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: first_hundred_users
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres -d first_hundred_users
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  setup:
+    build:
+      context: .
+      target: web
+    image: first-hundred-users-web
+    command: node_modules/.bin/tsx db/setup.ts
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/first_hundred_users
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: first-hundred-users-web
+    pull_policy: never
+    init: true
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/first_hundred_users
+    ports:
+      - 127.0.0.1:${WEB_PORT:-3050}:3050
+    volumes:
+      - screenshots:/app/data
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      target: worker
+    image: first-hundred-users-worker
+    init: true
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/first_hundred_users
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      CROWD_AT_ONCE: ${CROWD_AT_ONCE:-3}
+    volumes:
+      - screenshots:/app/data
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:docker/seccomp.json
+    restart: unless-stopped
+
+volumes:
+  database:
+  screenshots:

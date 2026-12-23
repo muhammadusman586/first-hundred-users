@@ -1,0 +1,10 @@
+.git
+.github
+.next
+.env*
+.DS_Store
+node_modules
+data
+docs
+next-env.d.ts
+*.tsbuildinfo
