@@ -7,6 +7,7 @@ import { fromOutside, isId, problem } from "@/lib/http";
 import { options, without } from "@/lib/limits";
 import { visitBudget } from "@/lib/policy";
 import { snapshot } from "@/lib/views";
+import { wakeWorkers } from "@/lib/wake";
 
 const input = z
   .object({ issue: z.uuid(), visit: z.uuid(), change: z.enum(["hands", "sight", "line"]) })
@@ -56,5 +57,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       owner,
     ],
   );
+  if (next) wakeWorkers();
   return next ? Response.json(next, { status: 201 }) : problem("Original visit unavailable.", 409);
 }
