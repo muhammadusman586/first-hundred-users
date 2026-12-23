@@ -79,6 +79,7 @@ export function Crowd({ first }: { first: Snapshot }) {
 
   const active = run.status === "visiting" && inside + waiting > 0;
   const back = live && !active;
+  const closing = back && run.status === "visiting";
 
   const single = !live && run.changed_limit && pair && seats[0] ? run.changed_limit : undefined;
 
@@ -123,8 +124,8 @@ export function Crowd({ first }: { first: Snapshot }) {
             >
               {new URL(run.url).host}
             </a>
-            <Chip mood={moods[run.status]} live={live}>
-              {states[run.status]}
+            <Chip mood={moods[run.status]} live={live && !closing}>
+              {closing ? "Wrapping up" : states[run.status]}
             </Chip>
           </>
         }
@@ -146,13 +147,13 @@ export function Crowd({ first }: { first: Snapshot }) {
                 Send everyone home
               </button>
             )}
-            {!live && !sure && (
+            {(!live || closing) && !sure && (
               <button type="button" onClick={() => setSure(true)} className={button.quiet}>
                 <Trash2 size={16} strokeWidth={1.75} />
                 Delete
               </button>
             )}
-            {!live && sure && (
+            {(!live || closing) && sure && (
               <>
                 <button
                   type="button"

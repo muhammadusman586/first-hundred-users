@@ -11,6 +11,8 @@ import {
   VisitChart,
   VisitTable,
 } from "@/components/dash/Results";
+import { SetupGuide } from "@/components/dash/SetupGuide";
+import { keyStatus } from "@/lib/keys";
 import { Stat } from "@/components/ui";
 import { only, problems, share, sites, trips } from "@/lib/overview";
 
@@ -29,11 +31,20 @@ export default async function Overview({
   const title = (
     <Title note="How AI visitors got on with your websites, and what to fix first.">Overview</Title>
   );
+  const firstVisit =
+    !site &&
+    !everything.some((trip) => trip.status === "done" || trip.guests.some((guest) => guest.page));
+  const guide = firstVisit ? (
+    <SetupGuide
+      hasKey={Boolean(await keyStatus(owner))}
+      runId={everything.find((trip) => trip.status === "visiting")?.id}
+    />
+  ) : null;
   if (!all.length)
     return (
       <div className="grid gap-6">
         {title}
-        <NoVisits />
+        {guide ?? <NoVisits />}
       </div>
     );
   const found = await problems(owner, all);
@@ -46,6 +57,7 @@ export default async function Overview({
   return (
     <div className="stagger grid gap-5">
       {title}
+      {guide}
       <SiteFilter sites={sites(everything)} site={site} base="/app" />
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <Stat

@@ -1,3 +1,4 @@
+import { seedKey } from "./key-fixture";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { db, rows } from "@/lib/db";
 import { repeatRun, startRun } from "@/lib/runs";
@@ -9,6 +10,7 @@ import { pastRuns, snapshot } from "@/lib/views";
 
 beforeEach(async () => {
   await db().query("delete from runs");
+  await seedKey();
 });
 afterAll(() => db().end());
 const start = (crowd = 5) =>

@@ -25,7 +25,9 @@ pnpm db:setup
 pnpm dev
 ```
 
-Set `OPENAI_API_KEY` in `.env.local`. For sign-in, use this project's own Clerk application. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` before starting Next.js. For local development without an account, run `pnpm dlx clerk@latest init --accountless --no-skills` before `pnpm dev`. Review the resulting diff and remove any extra ClerkProvider the CLI adds to src/app/layout.tsx. The sign-in pages and dashboard already include it. Keep `.env.local` and `.clerk/` private.
+Generate `KEY_SECRET` with `openssl rand -hex 32` and set the same private value for the web app and worker in `.env.local`. Keep it backed up. Changing it makes saved keys unreadable. Add your own OpenAI key in Settings. Only the separate scoring script uses `OPENAI_API_KEY`.
+
+ For sign-in, use this project's own Clerk application. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` before starting Next.js. For local development without an account, run `pnpm dlx clerk@latest init --accountless --no-skills` before `pnpm dev`. Review the resulting diff and remove any extra ClerkProvider the CLI adds to src/app/layout.tsx. The sign-in pages and dashboard already include it. Keep `.env.local` and `.clerk/` private.
 
 Open http://127.0.0.1:3050/app and sign in to start a visit. The landing page at `/` stays public.
 

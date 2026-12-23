@@ -12,6 +12,14 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 beforeAll(async () => {
   browser = await chromium.launch();
+  if (up && process.env.FHU_TEST_LOGIN === "1") {
+    const response = await fetch(app + "/api/key", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key: "synthetic-browser-1234" }),
+    });
+    expect(response.status).toBe(200);
+  }
 });
 afterAll(async () => {
   await browser.close();
@@ -54,6 +62,38 @@ const overflow = (context: BrowserContext, url: string) =>
     await page.close();
     return wide;
   });
+
+test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
+  "the first visit guide fits a phone and opens Settings and New visit from the keyboard",
+  async () => {
+    const context = await make(390);
+    const page = await context.newPage();
+    const guide = page.getByRole("region", { name: "Your first visit" });
+    try {
+      await fetch(app + "/api/key", { method: "DELETE" });
+      await page.goto(app + "/app");
+      await guide.waitFor();
+      expect(await guide.getByRole("listitem").count()).toBe(3);
+      for (const theme of ["Light", "Dark"]) {
+        await page.getByRole("button", { name: theme, exact: true }).click();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      }
+      const link = guide.getByRole("link", { name: "Open Settings" });
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await link.press("Enter");
+      await page.waitForURL(app + "/app/settings");
+      const input = page.locator("input[type=password]");
+      await input.fill("synthetic-browser-1234");
+      await input.press("Enter");
+      await page.getByText(/••••1234/).waitFor();
+      await page.goto(app + "/app");
+      await guide.getByRole("link", { name: "New visit" }).press("Enter");
+      await page.waitForURL(app + "/app/new");
+    } finally {
+      await context.close();
+    }
+  },
+);
 
 test.skipIf(!up)(
   "the landing page, the start page and a visit page fit a small phone",
@@ -306,4 +346,54 @@ test.skipIf(!up)(
     }
   },
   200000,
+);
+
+test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
+  "Settings preserves a draft, hides the key and stops active visits on removal",
+  async () => {
+    const context = await make(390);
+    const page = await context.newPage();
+    const dummy = "synthetic-browser-5678";
+    try {
+      await page.goto(app + "/app/new");
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
+      await page.getByText(/••••1234/).waitFor();
+      await page.getByRole("button", { name: "Replace" }).click();
+      const input = page.locator("input[type=password]");
+      expect(await input.getAttribute("autocomplete")).toBe("off");
+      expect(await input.getAttribute("type")).toBe("password");
+      await input.fill(dummy);
+      await input.press("Enter");
+      await page.getByText(/••••5678/).waitFor();
+      for (const theme of ["Light", "Dark"]) {
+        await page.getByRole("button", { name: theme, exact: true }).click();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      }
+      expect(await (await fetch(app + "/app/settings")).text()).not.toContain(dummy);
+      const id = await start();
+      await page.getByRole("button", { name: "Remove", exact: true }).click();
+      await page.getByText(/stops all your visits/).waitFor();
+      await page.getByRole("button", { name: "Remove key" }).click();
+      await input.waitFor();
+      const snap = await finished(id);
+      expect(snap.run.status).toBe("stopped");
+      expect(snap.run.problem).toContain("removed");
+      expect(JSON.stringify(snap)).not.toContain(dummy);
+      await fetch(app + "/api/runs/" + id, { method: "DELETE" });
+      await page.goto(app + "/app/new");
+      await page.fill("input[name=url]", shop);
+      await page.fill("textarea[name=goal]", goal);
+      await page.getByRole("button", { name: "Open Settings" }).click();
+      await input.fill("synthetic-browser-1234");
+      await page.getByRole("button", { name: "Save key" }).click();
+      await page.waitForURL(app + "/app/new?resume=1");
+      await page.getByRole("button", { name: "Send 5 visitors" }).waitFor();
+      expect(await page.locator("input[name=url]").inputValue()).toBe(shop);
+      expect(await page.locator("textarea[name=goal]").inputValue()).toBe(goal);
+    } finally {
+      await context.close();
+    }
+  },
+  120000,
 );

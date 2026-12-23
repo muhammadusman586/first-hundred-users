@@ -1,3 +1,4 @@
+import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
 import { isPublic, readUrl } from "@/lib/guard";
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
       "Visitors can't reach that address. It has to be a website on the public internet.",
       400,
     );
+  if (!(await keyStatus(owner)))
+    return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
   const run = await startRun(owner, { ...input.data, url: url.href });
   return Response.json({ id: run.id }, { status: 201 });
 }
