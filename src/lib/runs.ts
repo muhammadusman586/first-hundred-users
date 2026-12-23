@@ -20,7 +20,7 @@ export async function startRun(
     const {
       rows: [run],
     } = await client.query(
-      "insert into runs (url, goal, crowd, may_submit, budget, owner_id) values ($1,$2,$3,$4,$5,$6) returning *",
+      "insert into runs (url, goal, crowd, may_submit, budget, owner_id, shots_expire) values ($1,$2,$3,$4,$5,$6,true) returning *",
       [
         input.url,
         input.goal,
@@ -55,8 +55,8 @@ export async function repeatRun(owner: string, id: string) {
     with original as (
       select * from runs where id = $1 and owner_id = $2 and status = 'done' for share
     ), next_run as (
-      insert into runs (previous_id, url, goal, crowd, may_submit, budget,owner_id)
-      select id, url, goal, crowd, may_submit, budget,owner_id from original
+      insert into runs (previous_id, url, goal, crowd, may_submit, budget,owner_id,shots_expire)
+      select id, url, goal, crowd, may_submit, budget,owner_id,true from original
       where (select array_agg(seat order by seat) from visits where run_id = original.id)
           = array(select generate_series(1, original.crowd))
       returning *

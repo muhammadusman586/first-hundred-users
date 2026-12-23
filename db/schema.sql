@@ -59,6 +59,8 @@ create table if not exists issues (
 alter table runs add column if not exists previous_id uuid references runs(id) on delete set null;
 create index if not exists runs_previous on runs (previous_id);
 alter table issues add column if not exists suggested_rank int;
+alter table runs add column if not exists shots_expire boolean not null default false;
+alter table runs add column if not exists shots_deleted_at timestamptz;
 alter table runs add column if not exists source_visit uuid references visits(id) on delete set null;
 alter table runs add column if not exists source_issue uuid references issues(id) on delete set null;
 alter table runs add column if not exists changed_limit text;
