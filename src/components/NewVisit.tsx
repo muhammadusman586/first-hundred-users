@@ -9,8 +9,19 @@ import { button, Card, IconTile, type Tone } from "./ui";
 import { limits, people } from "./words";
 
 const sizes = [5, 10, 25, 50, 100] as const;
-const shown: [string, Tone][] = [["phone", "orange"], ["sight", "amber"], ["slow", "rose"], ["keyboard", "green"], ["english", "orange"], ["hurried", "rose"], ["careful", "green"], ["laptop", "amber"]];
-const field = "mt-2 w-full rounded-lg border border-field bg-tint px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted";
+const shown: [string, Tone][] = [
+  ["phone", "orange"],
+  ["sight", "amber"],
+  ["slow", "rose"],
+  ["keyboard", "green"],
+  ["english", "orange"],
+  ["hurried", "rose"],
+  ["careful", "green"],
+  ["laptop", "amber"],
+];
+
+const field =
+  "mt-2 w-full rounded-lg border border-field bg-tint px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted";
 const box = "mt-0.5 size-5 shrink-0 accent-brand";
 
 export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
@@ -27,14 +38,25 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
     setError("");
     try {
       const response = await fetch("/api/runs", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: form.get("url"), goal: form.get("goal"), crowd: size, maySubmit: form.get("maySubmit") === "on", allowed: form.get("allowed") === "on" }),
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          url: form.get("url"),
+          goal: form.get("goal"),
+          crowd: size,
+          maySubmit: form.get("maySubmit") === "on",
+          allowed: form.get("allowed") === "on",
+        }),
       });
       const answer = await response.json();
       if (!response.ok) throw new Error(answer.error);
       router.push(`/run/${answer.id}`);
     } catch (failure) {
-      setError(failure instanceof Error && failure.message !== "Failed to fetch" ? failure.message : "The app isn't answering. Check that it is still running.");
+      setError(
+        failure instanceof Error && failure.message !== "Failed to fetch"
+          ? failure.message
+          : "The app isn't answering. Check that it is still running.",
+      );
       setBusy(false);
     }
   }
@@ -43,47 +65,121 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
       <Card className="p-5 sm:p-6">
         <form onSubmit={send} className="grid gap-5">
-          <label className="text-sm font-medium">Website
-            <input name="url" required defaultValue={url} autoComplete="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="yourwebsite.com" className={field} />
+          <label className="text-sm font-medium">
+            Website
+            <input
+              name="url"
+              required
+              defaultValue={url}
+              autoComplete="url"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="yourwebsite.com"
+              className={field}
+            />
           </label>
-          <label className="text-sm font-medium">What should visitors try to do?
-            <textarea name="goal" required minLength={5} maxLength={300} rows={2} defaultValue={goal} placeholder="Find out what it costs and start a free trial" className={`${field} block resize-none`} />
+          <label className="text-sm font-medium">
+            What should visitors try to do?
+            <textarea
+              name="goal"
+              required
+              minLength={5}
+              maxLength={300}
+              rows={2}
+              defaultValue={goal}
+              placeholder="Find out what it costs and start a free trial"
+              className={`${field} block resize-none`}
+            />
           </label>
           <fieldset>
             <legend className="text-sm font-medium">How many visitors?</legend>
             <div className="mt-2 grid grid-cols-5 gap-0.5 rounded-lg border border-field bg-tint p-0.5">
               {sizes.map((n) => (
-                <label key={n} className="grid min-h-10 cursor-pointer place-items-center rounded-lg font-mono text-sm text-muted tabular-nums transition-colors hover:text-ink has-checked:bg-press has-checked:text-press-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
-                  <input type="radio" name="crowd" value={n} checked={size === n} onChange={() => setSize(n)} className="sr-only" />{n}
+                <label
+                  key={n}
+                  className="grid min-h-10 cursor-pointer place-items-center rounded-lg font-mono text-sm text-muted tabular-nums transition-colors hover:text-ink has-checked:bg-press has-checked:text-press-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+                >
+                  <input
+                    type="radio"
+                    name="crowd"
+                    value={n}
+                    checked={size === n}
+                    onChange={() => setSize(n)}
+                    className="sr-only"
+                  />
+                  {n}
                 </label>
               ))}
             </div>
-            <p className="mt-2 text-sm text-muted" aria-live="polite">AI spending limit ${visitBudget(size).toFixed(2)}. Answers already in progress can take the total over this limit.</p>
+            <p className="mt-2 text-sm text-muted" aria-live="polite">
+              AI spending limit ${visitBudget(size).toFixed(2)}. Answers already in progress can
+              take the total over this limit.
+            </p>
           </fieldset>
           <div className="grid gap-1 text-sm text-ink-2">
-            <label className="flex cursor-pointer gap-3 py-1.5"><input type="checkbox" name="maySubmit" className={box} /><span>Let them send forms with made-up details<span className="block text-muted">With sending off, visitors can still follow links and search. Use a test site for sensitive actions. {successRule(false)}</span></span></label>
-            <label className="flex cursor-pointer gap-3 py-1.5"><input type="checkbox" name="allowed" required className={box} /><span>This is my website, or I have permission to test it</span></label>
+            <label className="flex cursor-pointer gap-3 py-1.5">
+              <input type="checkbox" name="maySubmit" className={box} />
+              <span>
+                Let them send forms with made-up details
+                <span className="block text-muted">
+                  With sending off, visitors can still follow links and search. Use a test site for
+                  sensitive actions. {successRule(false)}
+                </span>
+              </span>
+            </label>
+            <label className="flex cursor-pointer gap-3 py-1.5">
+              <input type="checkbox" name="allowed" required className={box} />
+              <span>This is my website, or I have permission to test it</span>
+            </label>
           </div>
-          {error && <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-line bg-tint px-3.5 py-3 text-sm text-bad"><CircleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />{error}</p>}
-          <button disabled={busy} className={`${button.primary} min-h-12 text-base`}>{busy ? "Sending them in" : `Send ${size} visitors`}<ArrowRight size={16} strokeWidth={1.75} /></button>
+          {error && (
+            <p
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-line bg-tint px-3.5 py-3 text-sm text-bad"
+            >
+              <CircleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+              {error}
+            </p>
+          )}
+          <button disabled={busy} className={`${button.primary} min-h-12 text-base`}>
+            {busy ? "Sending them in" : `Send ${size} visitors`}
+            <ArrowRight size={16} strokeWidth={1.75} />
+          </button>
         </form>
       </Card>
       <Card aria-labelledby="crowd" className="p-5 sm:p-6">
-        <h2 id="crowd" className="text-lg font-semibold tracking-tight">Who you are sending</h2>
+        <h2 id="crowd" className="text-lg font-semibold tracking-tight">
+          Who you are sending
+        </h2>
         <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 max-[22rem]:grid-cols-1">
           {shown.map(([id, tone]) => {
             const limit = limits.find((l) => l.id === id)!;
             return (
               <li key={id} className="flex items-center gap-3">
                 <IconTile icon={limit.icon} tone={tone} />
-                <span className="text-sm leading-tight text-muted"><span className="block font-mono text-base text-ink tabular-nums">{crowd.filter(limit.has).length}</span>{limit.label}</span>
+                <span className="text-sm leading-tight text-muted">
+                  <span className="block font-mono text-base text-ink tabular-nums">
+                    {crowd.filter(limit.has).length}
+                  </span>
+                  {limit.label}
+                </span>
               </li>
             );
           })}
         </ul>
         <div className="mt-6 flex flex-wrap gap-1.5 border-t border-line pt-5">
           <span className="sr-only">{people(size)}</span>
-          {crowd.map((p, i) => <span key={i} title={`${p.name}, ${p.age}`} className="animate-rise" style={{ animationDelay: `${Math.min(i, 50) * 8}ms` }}><Avatar persona={p} size={size > 50 ? 28 : 36} /></span>)}
+          {crowd.map((p, i) => (
+            <span
+              key={i}
+              title={`${p.name}, ${p.age}`}
+              className="animate-rise"
+              style={{ animationDelay: `${Math.min(i, 50) * 8}ms` }}
+            >
+              <Avatar persona={p} size={size > 50 ? 28 : 36} />
+            </span>
+          ))}
         </div>
       </Card>
     </div>

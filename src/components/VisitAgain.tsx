@@ -26,16 +26,26 @@ export function VisitAgain({ run }: { run: Run }) {
   }
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line bg-card p-3 pl-5">
-      <p className="min-w-0 flex-1 basis-64 text-sm text-muted"><span className="block font-medium text-ink">Fixed something?</span>Same {people(run.crowd)} · ${run.budget.toFixed(2)} AI limit · {run.may_submit ? "Forms may be sent again" : "No forms sent"}</p>
+      <p className="min-w-0 flex-1 basis-64 text-sm text-muted">
+        <span className="block font-medium text-ink">Fixed something?</span>Same {people(run.crowd)}{" "}
+        · ${run.budget.toFixed(2)} AI limit ·{" "}
+        {run.may_submit ? "Forms may be sent again" : "No forms sent"}
+      </p>
       {run.previous_id && (
         <Link className={button.quiet} href={`/run/${run.id}/compare`}>
-          <ArrowLeftRight size={16} aria-hidden />Compare visits
+          <ArrowLeftRight size={16} aria-hidden />
+          Compare visits
         </Link>
       )}
       <button onClick={repeat} disabled={busy} className={button.primary}>
-        <RotateCcw size={16} aria-hidden />{busy ? "Sending…" : "Visit again"}
+        <RotateCcw size={16} aria-hidden />
+        {busy ? "Sending…" : "Visit again"}
       </button>
-      {error && <p role="alert" className="basis-full text-sm text-bad">{error}</p>}
+      {error && (
+        <p role="alert" className="basis-full text-sm text-bad">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

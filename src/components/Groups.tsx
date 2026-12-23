@@ -5,7 +5,14 @@ import { limits } from "./words";
 export function Groups({ seats }: { seats: Seat[] }) {
   const over = seats.filter((s) => s.status === "reached" || s.status === "left");
   const groups = limits
-    .map((limit) => { const mine = over.filter((s) => limit.has(s.persona)); return { limit, total: mine.length, reached: mine.filter((s) => s.status === "reached").length }; })
+    .map((limit) => {
+      const mine = over.filter((s) => limit.has(s.persona));
+      return {
+        limit,
+        total: mine.length,
+        reached: mine.filter((s) => s.status === "reached").length,
+      };
+    })
     .filter((g) => g.total > 0)
     .sort((a, b) => a.reached / a.total - b.reached / b.total || b.total - a.total);
   return (
@@ -17,9 +24,15 @@ export function Groups({ seats }: { seats: Seat[] }) {
             <div className="flex items-center gap-2.5 text-sm">
               <Icon size={16} strokeWidth={1.75} className="shrink-0 text-muted" />
               <span className="grow">{label}</span>
-              <span className="text-muted tabular-nums"><span className="text-ink">{reached}</span> of {total}</span>
+              <span className="text-muted tabular-nums">
+                <span className="text-ink">{reached}</span> of {total}
+              </span>
             </div>
-            <Meter className="mt-1.5 h-1.5" parts={[{ value: reached, mood: "good" }]} max={total} />
+            <Meter
+              className="mt-1.5 h-1.5"
+              parts={[{ value: reached, mood: "good" }]}
+              max={total}
+            />
           </li>
         ))}
       </ul>

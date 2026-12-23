@@ -20,10 +20,17 @@ export function useRun(first: Snapshot) {
       if (response?.ok) setData(await response.json());
     };
     const source = new EventSource(`/api/runs/${id}/live`);
-    source.onmessage = () => { timer.current ??= setTimeout(refresh, 400); };
+    source.onmessage = () => {
+      timer.current ??= setTimeout(refresh, 400);
+    };
     source.onerror = () => setLost(true);
     source.onopen = () => setLost(false);
-    return () => { on = false; source.close(); clearTimeout(timer.current); timer.current = undefined; };
+    return () => {
+      on = false;
+      source.close();
+      clearTimeout(timer.current);
+      timer.current = undefined;
+    };
   }, [id, live]);
 
   return { data, live, lost };
