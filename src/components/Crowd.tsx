@@ -89,21 +89,24 @@ export function Crowd({ first }: { first: Snapshot }) {
       (seat) =>
         !seat.steps && !seat.last_page && seat.status !== "reached" && seat.status !== "left",
     );
-  const headline = empty
-    ? run.status === "stopped"
-      ? "Stopped before anyone got in"
-      : "Nobody could get in"
-    : single
-      ? pairTitle(seats[0], single)
-      : active
-        ? inside + reached + left === 0
-          ? "Visitors are on their way"
-          : `${inside} inside, ${seats.length - inside - waiting} of ${run.crowd} finished`
-        : back
-          ? "Everyone is back"
-          : run.status === "failed"
-            ? "The visit could not finish"
-            : `${reached} of ${run.crowd} got there`;
+  const limited = run.stop_reason === "limited";
+  const headline = limited
+    ? "OpenAI limited every visitor"
+    : empty
+      ? run.status === "stopped"
+        ? "Stopped before anyone got in"
+        : "Nobody could get in"
+      : single
+        ? pairTitle(seats[0], single)
+        : active
+          ? inside + reached + left === 0
+            ? "Visitors are on their way"
+            : `${inside} inside, ${seats.length - inside - waiting} of ${run.crowd} finished`
+          : back
+            ? "Everyone is back"
+            : run.status === "failed"
+              ? "The visit could not finish"
+              : `${reached} of ${run.crowd} got there`;
 
   async function ask(path: string, method: string, sorry: string) {
     setBusy(true);
@@ -216,11 +219,15 @@ export function Crowd({ first }: { first: Snapshot }) {
   return (
     <>
       {header}
-      {run.problem && (
-        <Card role="alert" className="mt-6 flex items-start gap-3 p-4 text-ink-2">
-          <CircleAlert size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-bad" />
-          {run.problem}
-        </Card>
+      {limited ? (
+        <RestartVisit run={run} />
+      ) : (
+        run.problem && (
+          <Card role="alert" className="mt-6 flex items-start gap-3 p-4 text-ink-2">
+            <CircleAlert size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-bad" />
+            {run.problem}
+          </Card>
+        )
       )}
 
       {!live &&

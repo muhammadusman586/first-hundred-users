@@ -277,6 +277,26 @@ test("short rate limits retry twice at most", async () => {
   expect(load).toHaveBeenCalledTimes(3);
 });
 
+test("persistent 429s fail the whole visit even after a previous attempt opened a page", async () => {
+  await saveKey(owner, key);
+  const run = await startRun(owner, visit);
+  await db().query("update visits set attempts = 2, last_page = '/' where run_id = $1", [run.id]);
+  const browser = await launch();
+  try {
+    status = 429;
+    for (let i = 0; i < visit.crowd; i++) await walk(inside(browser), (await claim())!);
+    await wrapUp();
+    expect(sent).toHaveLength(visit.crowd * 3);
+    expect((await snapshot(owner, run.id))?.run).toMatchObject({
+      status: "failed",
+      stop_reason: "limited",
+      problem: expect.stringContaining("start again"),
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
 test.each([429, 503])(
   "visitor %i retries locally then returns to the queue without stopping peers",
   async (http) => {
