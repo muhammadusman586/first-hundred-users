@@ -66,7 +66,7 @@ export function Meter({ parts, max, className = "h-1.5" }: { parts: { value: num
 
 export function Stat({ icon, tone, label, value, of, note, className = "", children }: { icon: LucideIcon; tone?: Tone; label: string; value: React.ReactNode; of?: React.ReactNode; note?: React.ReactNode; className?: string; children?: React.ReactNode }) {
   return (
-    <Card className={`flex flex-col p-5 ${className}`}>
+    <Card className={`flex flex-col p-5 max-sm:p-4 ${className}`}>
       <div className="flex items-center gap-2.5"><IconTile icon={icon} tone={tone} /><h2 className="text-sm text-muted">{label}</h2></div>
       <p className="mt-4 font-mono text-3xl font-medium tracking-tight tabular-nums">{value}{of !== undefined && <span className="text-base text-muted"> / {of}</span>}</p>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
