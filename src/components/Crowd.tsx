@@ -1,120 +1,119 @@
 "use client";
+import { CircleAlert, CircleCheck, Coins, DoorOpen, Flag, Footprints, House, Trash2, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Seat, Snapshot } from "@/lib/views";
+import { Avatar } from "./Avatar";
+import { Groups } from "./Groups";
 import { Issues } from "./Issues";
-import { Person } from "./Person";
+import { Journey } from "./Journey";
+import { LiveWall } from "./LiveWall";
+import { button, Card, CardTitle, Chip, Empty, Meter, PageHeader, Skeleton, Stat } from "./ui";
 import { useRun } from "./useRun";
+import { Visitors } from "./Visitors";
+import { pageName, people } from "./words";
 
-const doing = { waiting: "waiting outside", visiting: "looking around", reached: "got there", left: "gave up", failed: "could not open the site", stopped: "sent home" };
-export const pageName = (path: string) => (path === "/" ? "Front page" : path);
-
-function useWalking(key: string) {
-  const floor = useRef<HTMLDivElement>(null);
-  const spots = useRef(new Map<string, DOMRect>());
-  useLayoutEffect(() => {
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const base = floor.current!.getBoundingClientRect();
-    const next = new Map<string, DOMRect>();
-    floor.current!.querySelectorAll<HTMLElement>("[data-seat]").forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const now = new DOMRect(r.x - base.x, r.y - base.y, r.width, r.height);
-      const old = spots.current.get(el.dataset.seat!);
-      if (!calm && old && (Math.abs(old.x - now.x) > 1 || Math.abs(old.y - now.y) > 1)) {
-        el.animate([{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px)` }, { transform: "none" }], { duration: 550, easing: "cubic-bezier(.3,.7,.2,1)" });
-      }
-      next.set(el.dataset.seat!, now);
-    });
-    spots.current = next;
-  }, [key]);
-  return floor;
-}
-
-function Floor({ name, seats, runId, end }: { name: string; seats: Seat[]; runId: string; end?: boolean }) {
-  const stuck = seats.filter((s) => s.status === "left").length;
-  return (
-    <div className="grid border-b-2 border-line px-4 last:border-0 sm:grid-cols-[11rem_1fr] sm:px-6">
-      <div className="flex items-baseline justify-between gap-3 pt-3 sm:flex-col sm:justify-end sm:gap-0 sm:py-3">
-        <h3 className={`max-w-full truncate font-semibold ${end ? "text-there" : ""}`} title={name}>{name}</h3>
-        <p className="shrink-0 text-sm text-soft tabular-nums">{end ? `${seats.length} ${seats.length === 1 ? "person" : "people"}` : stuck ? `${stuck} gave up here` : seats.length ? `${seats.length} here` : "Passed through"}</p>
-      </div>
-      <ul className="flex min-h-16 flex-wrap items-end gap-x-1 pt-2">
-        {seats.map((s) => (
-          <li key={s.id} data-seat={s.id} className="group relative">
-            <Link href={`/run/${runId}/visitor/${s.id}`} aria-label={`${s.persona.name}, ${s.persona.age}: ${doing[s.status]}`} className="block px-0.5 transition-transform duration-150 hover:-translate-y-1"><Person persona={s.persona} seat={s.seat} status={s.status} /></Link>
-            <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden w-60 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-sm text-white group-hover:block group-focus-within:block max-sm:!hidden">
-              <b>{s.persona.name}, {s.persona.age}</b><span className="opacity-75"> {doing[s.status]}</span>
-              {(s.thought || s.ending) && <p className="mt-1 leading-snug">{s.status === "left" ? s.ending ?? s.thought : s.thought}</p>}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+const states = { visiting: "Live", reading: "Reading notes", done: "Finished", stopped: "Stopped", failed: "Could not finish" };
+const moods = { visiting: "brand", reading: "brand", done: "good", stopped: "ok", failed: "bad" } as const;
 
 export function Crowd({ first }: { first: Snapshot }) {
   const { data: { run, seats, pages, issues }, live, lost } = useRun(first);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const floors = useWalking(seats.map((s) => `${s.last_page}${s.status}`).join());
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState("");
   const count = (status: Seat["status"]) => seats.filter((s) => s.status === status).length;
-  const outside = seats.filter((s) => !s.last_page && s.status !== "reached");
-  const talking = seats.filter((s) => s.status === "visiting" && s.thought).slice(0, 4);
+  const reached = count("reached"), left = count("left"), inside = count("visiting"), waiting = count("waiting");
+  const walked = seats.filter((s) => s.status === "reached" || s.status === "left").map((s) => s.steps).filter(Boolean).sort((a, b) => a - b);
+  const middle = walked.length ? (walked[(walked.length - 1) >> 1] + walked[walked.length >> 1]) / 2 : 0;
+  const split = !live && reached > 0 && left > 0;
+  const worst = pages.map((page) => ({ page, n: seats.filter((s) => s.status === "left" && s.last_page === page).length })).sort((a, b) => b.n - a.n)[0];
+  const leavers = issues.filter((i) => i.stopped > 0).length;
+  const been = seats.filter((s) => s.steps > 0).length;
 
-  const headline = run.status === "visiting"
-    ? `${count("visiting")} looking around, ${count("reached") + count("left")} of ${run.crowd} finished`
-    : run.status === "reading" ? "Everyone is back. Reading their notes"
+  const active = run.status === "visiting" && inside + waiting > 0;
+  const back = live && !active;
+
+  const headline = active ? (inside + reached + left === 0 ? "Visitors are on their way" : `${inside} inside, ${seats.length - inside - waiting} of ${run.crowd} finished`)
+    : back ? "Everyone is back"
     : run.status === "failed" ? "The visit could not finish"
-    : `${count("reached")} of ${count("reached") + count("left")} got there`;
+    : `${reached} of ${run.crowd} got there`;
 
-  async function stop() {
+  async function ask(path: string, method: string, sorry: string) {
     setBusy(true);
-    await fetch(`/api/runs/${run.id}/stop`, { method: "POST" }).catch(() => {});
+    setError("");
+    const response = await fetch(`/api/runs/${run.id}${path}`, { method }).catch(() => null);
     setBusy(false);
+    if (!response?.ok) setError(sorry);
+    return response?.ok;
   }
-  async function remove() {
-    if (!confirm("Delete this visit and its recordings?")) return;
-    setBusy(true);
-    const response = await fetch(`/api/runs/${run.id}`, { method: "DELETE" }).catch(() => null);
-    if (response?.ok) { router.push("/"); router.refresh(); } else setBusy(false);
-  }
+  const stop = () => ask("/stop", "POST", "Could not send them home. Try again.");
+  const remove = async () => { if (await ask("", "DELETE", "Could not delete this visit. Try again.")) { router.push("/"); router.refresh(); } };
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pt-4">
-        <div className="min-w-0">
-          <p className="truncate text-soft"><a href={run.url} target="_blank" rel="noreferrer" className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">{new URL(run.url).host}</a></p>
-          <h1 aria-live="polite" className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{headline}</h1>
-          <p className="mt-2 max-w-2xl text-soft">They came to: {run.goal}</p>
-        </div>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-soft">AI cost ${run.cost.toFixed(2)}</span>
-          {run.status === "visiting" && <button onClick={stop} disabled={busy} className="rounded-lg border border-line bg-white px-4 py-2 font-semibold hover:border-ink disabled:opacity-50">Send everyone home</button>}
-          {!live && <button onClick={remove} disabled={busy} className="rounded-lg border border-line bg-white px-4 py-2 font-semibold hover:border-ink disabled:opacity-50">Delete</button>}
-        </div>
+      <PageHeader
+        eyebrow={<><a href={run.url} target="_blank" rel="noreferrer" className="-my-2 py-2 tracking-normal text-ink-2 normal-case underline decoration-line underline-offset-4 hover:decoration-ink">{new URL(run.url).host}</a><Chip mood={moods[run.status]} live={live}>{states[run.status]}</Chip></>}
+        title={<span aria-live="polite">{headline}</span>}
+        note={run.goal}
+        actions={<>
+          {active && <button type="button" onClick={stop} disabled={busy} className={button.quiet}><House size={16} strokeWidth={1.75} />Send everyone home</button>}
+          {!live && !sure && <button type="button" onClick={() => setSure(true)} className={button.quiet}><Trash2 size={16} strokeWidth={1.75} />Delete</button>}
+          {!live && sure && <><button type="button" onClick={() => setSure(false)} disabled={busy} className={button.quiet}>Keep it</button><button type="button" autoFocus onClick={remove} disabled={busy} className={`${button.quiet} text-bad`}><Trash2 size={16} strokeWidth={1.75} />Delete for good</button></>}
+        </>}
+      />
+      {error && <p role="alert" className="mt-4 text-sm text-bad">{error}</p>}
+      {lost && live && <p role="status" className="mt-4 text-sm text-ok">Lost touch with the visitors. Trying again.</p>}
+      {run.problem && <Card role="alert" className="mt-6 flex items-start gap-3 p-4 text-ink-2"><CircleAlert size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-bad" />{run.problem}</Card>}
+
+      <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-6 lg:grid-cols-5">
+        <Stat className="md:col-span-3 lg:col-span-1" icon={Flag} tone="green" label="Got there" value={reached} of={run.crowd}><Meter parts={[{ value: reached, mood: "good" }]} max={run.crowd} /></Stat>
+        <Stat className="md:col-span-3 lg:col-span-1" icon={DoorOpen} tone="rose" label="Gave up" value={left} of={run.crowd} note={worst?.n > 1 ? <>Most on <span className="break-words">{pageName(worst.page)}</span></> : undefined} />
+        {live ? <Stat className="md:col-span-2 lg:col-span-1" icon={Users} tone="orange" label="Inside now" value={inside} note={waiting ? `${waiting} still to come` : back ? undefined : "Everyone has arrived"} />
+          : <Stat className="md:col-span-2 lg:col-span-1" icon={TriangleAlert} tone="orange" label="Problems" value={issues.length || run.status === "done" ? issues.length : "–"} note={leavers ? `${leavers} made people leave` : !issues.length && run.status !== "done" && been ? "Notes not read" : undefined} />}
+        <Stat className="md:col-span-2 lg:col-span-1" icon={Footprints} tone="amber" label="Typical visit" value={walked.length ? Math.round(middle) : "–"} note={walked.length > 1 ? `steps, from ${walked[0]} to ${walked[walked.length - 1]}` : walked.length ? "steps" : undefined} />
+        <Stat className="col-span-2 lg:col-span-1" icon={Coins} tone="green" label="AI cost" value={`$${run.cost.toFixed(2)}`} note={been ? `$${(run.cost / been).toFixed(3)} a visitor` : undefined} />
       </div>
-      {lost && live && <p role="status" className="mt-4 text-stuck">Lost touch with the crowd. Trying again.</p>}
-      {run.problem && <p role="alert" className="mt-4 rounded-lg bg-stuck-pale px-4 py-3 text-stuck">{run.problem}</p>}
 
-      <section aria-label="Where everyone is" ref={floors} className="mt-8 rounded-2xl bg-floor">
-        {outside.length > 0 && <Floor name="Outside" seats={outside} runId={run.id} />}
-        {pages.map((p) => <Floor key={p} name={pageName(p)} seats={seats.filter((s) => s.last_page === p && s.status !== "reached")} runId={run.id} />)}
-        <Floor name="Got there" seats={seats.filter((s) => s.status === "reached")} runId={run.id} end />
-      </section>
-
-      {talking.length > 0 && (
-        <section aria-label="What they are thinking" className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {talking.map((s) => (
-            <Link key={s.id} href={`/run/${run.id}/visitor/${s.id}`} className="flex items-end gap-3">
-              <Person persona={s.persona} seat={s.seat} status="standing" size={48} />
-              <p className="mb-3 rounded-xl rounded-bl-none border border-line bg-white px-3.5 py-2.5 leading-snug">{s.thought}</p>
-            </Link>
-          ))}
-        </section>
-      )}
-      {!live && run.status !== "failed" && <Issues issues={issues} seats={seats} runId={run.id} />}
+      <div className="mt-5 grid gap-5">
+        {active && <LiveWall seats={seats} runId={run.id} />}
+        {back && (
+          <Card role="status" className="p-5 sm:p-6">
+            <CardTitle note="Turning what they said into a list of fixes">Reading their notes</CardTitle>
+            <div className="mt-5 grid gap-3">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-16" />)}</div>
+          </Card>
+        )}
+        {!live && issues.length > 0 && <Issues issues={issues} seats={seats} runId={run.id} crowd={run.crowd} />}
+        {run.status === "done" && !issues.length && <Empty icon={CircleCheck} tone="green" title="No problems reported" note="AI visitors miss things, so try it with a real person too." />}
+        {(run.status === "stopped" || run.status === "failed") && !issues.length && left > 0 && <LastWords seats={seats} runId={run.id} />}
+        {been > 0 && (
+          <div className={`grid gap-5 ${split ? "lg:grid-cols-[1.5fr_1fr]" : ""}`}>
+            <Journey seats={seats} pages={pages} runId={run.id} live={live} />
+            {split && <Groups seats={seats} />}
+          </div>
+        )}
+        {seats.length > 0 && <Visitors seats={seats} runId={run.id} />}
+      </div>
     </>
+  );
+}
+
+function LastWords({ seats, runId }: { seats: Seat[]; runId: string }) {
+  const gone = seats.filter((s) => s.status === "left" && s.ending);
+  return (
+    <Card className="p-5 sm:p-6">
+      <CardTitle note="This visit ended before the notes were turned into fixes">Why {people(gone.length)} gave up</CardTitle>
+      <ul className="mt-5 grid gap-x-8 gap-y-2 md:grid-cols-2">
+        {gone.slice(0, 8).map((s) => (
+          <li key={s.id}>
+            <Link href={`/run/${runId}/visitor/${s.id}?step=${s.steps}`} className="-mx-2 flex h-full gap-3 rounded-lg p-2 hover:bg-tint-strong">
+              <Avatar persona={s.persona} status={s.status} size={36} />
+              <span className="min-w-0 text-sm"><span className="font-medium">{s.persona.name}</span> <span className="text-muted">on {pageName(s.last_page ?? "/")}</span><span className="mt-0.5 block text-ink-2">{s.ending}</span></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
