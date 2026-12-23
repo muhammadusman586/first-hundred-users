@@ -48,7 +48,7 @@ export function PhoneMenu({ children }: { children: React.ReactNode }) {
   return (
     <>
       <button type="button" aria-label="Open menu" onClick={() => dialog.current?.showModal()} className="grid size-11 place-items-center rounded-lg text-ink-2 hover:bg-tint-strong lg:hidden"><Menu size={18} strokeWidth={1.75} /></button>
-      <dialog ref={dialog} aria-label="Menu" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} className="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-line bg-card p-0 text-ink backdrop:bg-black/50">
+      <dialog ref={dialog} aria-label="Menu" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }} className="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-line bg-card p-0 text-ink transition-[translate,display,overlay] transition-discrete duration-250 ease-out not-open:-translate-x-full backdrop:bg-black/50 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-250 not-open:backdrop:opacity-0 starting:open:-translate-x-full starting:open:backdrop:opacity-0">
         <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
           <div className="flex items-center justify-between"><Logo /><button type="button" aria-label="Close menu" onClick={() => dialog.current?.close()} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-tint-strong"><X size={18} strokeWidth={1.75} /></button></div>
           {children}
