@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
 
 export type Tone = "orange" | "green" | "rose" | "amber" | "plain";
 export type Mood = "good" | "ok" | "bad" | "brand" | "plain";
@@ -43,7 +44,7 @@ export function CardTitle({ children, note, action }: { children: React.ReactNod
 }
 
 export function IconTile({ icon: Icon, tone = "plain" }: { icon: LucideIcon; tone?: Tone }) {
-  return <span className={`grid size-8 shrink-0 place-items-center rounded-lg border border-tint-strong bg-tint ${tones[tone]}`}><Icon size={16} strokeWidth={1.75} /></span>;
+  return <span className={`grid size-8 shrink-0 place-items-center rounded-lg border border-tint-strong bg-tint transition-colors duration-200 group-hover:border-rail ${tones[tone]}`}><Icon size={16} strokeWidth={1.75} /></span>;
 }
 
 export function Chip({ icon: Icon, mood = "plain", live, children }: { icon?: LucideIcon; mood?: Mood; live?: boolean; children: React.ReactNode }) {
@@ -64,10 +65,10 @@ export function Meter({ parts, max, className = "h-1.5" }: { parts: { value: num
   );
 }
 
-export function Stat({ icon, tone, label, value, of, note, className = "", children }: { icon: LucideIcon; tone?: Tone; label: string; value: React.ReactNode; of?: React.ReactNode; note?: React.ReactNode; className?: string; children?: React.ReactNode }) {
+export function Stat({ icon, tone, label, value, of, note, href, className = "", children }: { icon: LucideIcon; tone?: Tone; label: string; value: React.ReactNode; of?: React.ReactNode; note?: React.ReactNode; href?: string; className?: string; children?: React.ReactNode }) {
   return (
-    <Card className={`flex flex-col p-5 max-sm:p-4 ${className}`}>
-      <div className="flex items-center gap-2.5"><IconTile icon={icon} tone={tone} /><h2 className="text-sm text-muted">{label}</h2></div>
+    <Card className={`group flex flex-col p-5 transition-[border-color,background-color,translate] duration-200 ease-out hover:border-rail max-sm:p-4 ${href ? "relative hover:-translate-y-0.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand" : ""} ${className}`}>
+      <div className="flex items-center gap-2.5"><IconTile icon={icon} tone={tone} /><h2 className="text-sm text-muted">{href ? <Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-xl">{label}</Link> : label}</h2></div>
       <p className="mt-4 font-mono text-3xl font-medium tracking-tight tabular-nums">{value}{of !== undefined && <span className="text-base text-muted"> / {of}</span>}</p>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
       {children && <div className="mt-auto pt-4">{children}</div>}

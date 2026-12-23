@@ -15,7 +15,7 @@ export default async function Visits({ searchParams }: { searchParams: Promise<{
   const now = Math.min(last, Math.max(1, Math.trunc(Number(page)) || 1));
   const to = (n: number) => `/app/visits?${new URLSearchParams({ ...(site ? { site } : {}), page: String(n) })}`;
   return (
-    <div className="grid gap-5">
+    <div className="stagger grid gap-5">
       <Title note="Every time you sent visitors to a website.">Visits</Title>
       <SiteFilter sites={sites(everything)} site={site} base="/app/visits" />
       {all.length ? <Card className="overflow-hidden"><VisitTable trips={all.slice((now - 1) * size, now * size)} /></Card> : <NoVisits />}

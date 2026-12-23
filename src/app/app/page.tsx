@@ -21,14 +21,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const query = site ? `?site=${encodeURIComponent(site)}` : "";
   const blockers = found.filter((p) => p.stopped > 0).length;
   return (
-    <div className="grid gap-5">
+    <div className="stagger grid gap-5">
       {title}
       <SiteFilter sites={sites(everything)} site={site} base="/app" />
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-        <Stat icon={Footprints} tone="orange" label="Visits" value={all.length} note={`$${cost.toFixed(2)} of AI use`} />
-        <Stat icon={CircleCheck} tone="green" label="Got there" value={`${share(reached, reached + gaveUp)}%`} note={`${reached} of ${reached + gaveUp} visitors`} />
-        <Stat icon={DoorOpen} tone="rose" label="Gave up" value={gaveUp} note="left before the goal" />
-        <Stat icon={TriangleAlert} tone="amber" label="Problems to fix" value={found.length} note={`${blockers} made someone leave`} />
+        <Stat icon={Footprints} tone="orange" label="Visits" href={`/app/visits${query}`} value={all.length} note={`$${cost.toFixed(2)} of AI use`} />
+        <Stat icon={CircleCheck} tone="green" label="Got there" href={`/app/visitors${query}`} value={`${share(reached, reached + gaveUp)}%`} note={`${reached} of ${reached + gaveUp} visitors`} />
+        <Stat icon={DoorOpen} tone="rose" label="Gave up" href={`/app/visitors${query}`} value={gaveUp} note="left before the goal" />
+        <Stat icon={TriangleAlert} tone="amber" label="Problems to fix" href={`/app/problems${query}`} value={found.length} note={`${blockers} made someone leave`} />
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <Panel title="Who got there, visit by visit" note="Oldest on the left. Choose a bar to open that visit.">

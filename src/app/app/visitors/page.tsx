@@ -14,13 +14,13 @@ export default async function Visitors({ searchParams }: { searchParams: Promise
   const all = only(everything, site);
   const left = guestsOf(all).filter((g) => g.status === "left" && g.ending).slice(0, 9);
   return (
-    <div className="grid gap-5">
+    <div className="stagger grid gap-5">
       <Title note="How each kind of person got on, hardest hit first.">Visitors</Title>
       <SiteFilter sites={sites(everything)} site={site} base="/app/visitors" />
       {!all.length && <NoVisits />}
       <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
         {byLimit(all).map(({ limit, guests, reached }) => (
-          <li key={limit.id}><Card className="h-full p-5">
+          <li key={limit.id}><Card className="group h-full p-5 transition-colors duration-200 hover:border-rail">
             <div className="flex items-center gap-2.5"><IconTile icon={limit.icon} /><h2 className="text-sm font-medium">{limit.label}</h2></div>
             <p className="mt-4 font-mono text-3xl font-medium tracking-tight tabular-nums">{share(reached, guests.length)}%</p>
             <p className="mt-1 text-sm text-muted">{reached} of {guests.length} got there</p>
@@ -34,7 +34,7 @@ export default async function Visitors({ searchParams }: { searchParams: Promise
           <ul className="grid md:grid-cols-2 xl:grid-cols-3">
             {left.map((g) => (
               <li key={g.id} className="-mb-px border-b border-line md:-mr-px md:border-r">
-                <Link href={`/run/${g.run}/visitor/${g.id}`} className="flex h-full flex-col gap-4 p-5 transition-colors hover:bg-tint">
+                <Link href={`/run/${g.run}/visitor/${g.id}`} className="group flex h-full flex-col gap-4 p-5 transition-colors hover:bg-tint">
                   <span className="line-clamp-4 grow text-ink-2">{g.ending}</span>
                   <span className="flex items-center gap-3 text-sm"><Avatar persona={g.persona} status={g.status} size={34} /><span className="min-w-0"><span className="block font-medium">{g.persona.name}, {g.persona.age}</span><span className="block truncate text-muted">{limitsOf(g.persona)[0]?.label} · {pageName(g.page ?? "/")}</span></span></span>
                 </Link>

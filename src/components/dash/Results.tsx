@@ -78,6 +78,7 @@ export function ProblemRows({ problems, site }: { problems: Problem[]; site?: bo
             <TriangleAlert size={16} strokeWidth={1.75} className={`mt-0.5 shrink-0 ${p.stopped ? "text-tone-rose" : "text-tone-amber"}`} />
             <span className="min-w-0 flex-1"><span className="block font-medium">{p.title}</span><span className="mt-0.5 block truncate text-sm text-muted">{site && `${p.site} · `}{pageName(p.page)}</span></span>
             <span className="shrink-0 text-right text-sm text-muted"><span className="block"><span className="font-mono text-ink tabular-nums">{p.stopped}</span> gave up</span><span className="block"><span className="font-mono tabular-nums">{p.visitors}</span> of <span className="font-mono tabular-nums">{p.crowd}</span> hit it</span></span>
+            <ArrowRight size={14} strokeWidth={1.75} aria-hidden className="mt-1 max-sm:hidden -translate-x-1 shrink-0 opacity-0 transition-[translate,opacity] duration-200 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" />
           </Link>
         </li>
       ))}
@@ -95,8 +96,8 @@ export function VisitTable({ trips }: { trips: Trip[] }) {
         {trips.map((t) => {
           const state = states[t.status];
           return (
-            <li key={t.id}><Link href={`/run/${t.id}`} className="grid items-center gap-x-4 gap-y-3 px-5 py-3.5 transition-colors hover:bg-tint max-xl:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.6fr)_8.5rem_minmax(0,1fr)_6rem_8rem_7rem]">
-              <span className="min-w-0"><span className="block truncate font-medium">{t.site}</span><span className="block truncate text-muted">{t.goal}</span></span>
+            <li key={t.id}><Link href={`/run/${t.id}`} className="group grid items-center gap-x-4 gap-y-3 px-5 py-3.5 transition-colors hover:bg-tint max-xl:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.6fr)_8.5rem_minmax(0,1fr)_6rem_8rem_7rem]">
+              <span className="min-w-0"><span className="flex items-center gap-1.5 font-medium"><span className="truncate">{t.site}</span><ArrowRight size={14} strokeWidth={1.75} aria-hidden className="-translate-x-1 shrink-0 opacity-0 transition-[translate,opacity] duration-200 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" /></span><span className="block truncate text-muted">{t.goal}</span></span>
               <span className="flex items-center max-xl:justify-self-end"><span className="flex -space-x-2">{t.guests.slice(0, 4).map((g) => <span key={g.id} className="rounded-full ring-2 ring-card"><Avatar persona={g.persona} status={g.status} mark={false} size={26} /></span>)}</span>{t.crowd > 4 && <span className="ml-2 font-mono text-xs text-muted tabular-nums">+{t.crowd - 4}</span>}</span>
               <span className="flex items-center gap-3"><Meter className="h-1.5 max-w-32 flex-1" parts={[{ value: t.reached, mood: "good" }]} max={t.crowd} /><span className="font-mono text-ink-2 tabular-nums">{t.reached}/{t.crowd}</span></span>
               <span className="text-ink-2 max-xl:hidden">{t.status === "done" ? <span className="font-mono tabular-nums">{t.issues}</span> : <span className="text-muted">None yet</span>}</span>

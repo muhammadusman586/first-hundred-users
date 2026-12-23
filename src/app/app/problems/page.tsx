@@ -11,7 +11,7 @@ export default async function Problems({ searchParams }: { searchParams: Promise
   const found = await problems(all);
   const count = (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`;
   return (
-    <div className="grid gap-5">
+    <div className="stagger grid gap-5">
       <Title note="What stopped or slowed people in the latest finished visit to each website.">Problems</Title>
       <SiteFilter sites={sites(everything)} site={site} base="/app/problems" />
       {!all.length && <NoVisits />}

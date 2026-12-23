@@ -77,7 +77,7 @@ export function Crowd({ first }: { first: Snapshot }) {
         ? <LimitPair pair={pair} seat={seats[0]} change={run.changed_limit} runId={run.id} />
         : <p className="mt-5 text-muted">The original replay is no longer available.</p>)}
 
-      {!single && <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-6 lg:grid-cols-5">
+      {!single && <div className="stagger mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-6 lg:grid-cols-5">
         <Stat className="md:col-span-3 lg:col-span-1" icon={Flag} tone="green" label="Got there" value={reached} of={run.crowd}><Meter parts={[{ value: reached, mood: "good" }]} max={run.crowd} /></Stat>
         <Stat className="md:col-span-3 lg:col-span-1" icon={DoorOpen} tone="rose" label="Gave up" value={left} of={run.crowd} note={worst?.n > 1 ? <>Most on <span className="break-words">{pageName(worst.page)}</span></> : undefined} />
         {live ? <Stat className="md:col-span-2 lg:col-span-1" icon={Users} tone="orange" label="Inside now" value={inside} note={waiting ? `${waiting} still to come` : back ? undefined : "Everyone has arrived"} />
@@ -87,7 +87,7 @@ export function Crowd({ first }: { first: Snapshot }) {
       </div>}
       {run.status === "done" && !single && <VisitAgain run={run} />}
 
-      <div className="mt-5 grid gap-5">
+      <div className="stagger mt-5 grid gap-5">
         {active && <LiveWall seats={seats} runId={run.id} />}
         {back && (
           <Card role="status" className="p-5 sm:p-6">
@@ -118,7 +118,7 @@ function LastWords({ seats, runId }: { seats: Seat[]; runId: string }) {
       <ul className="mt-5 grid gap-x-8 gap-y-2 md:grid-cols-2">
         {gone.slice(0, 8).map((s) => (
           <li key={s.id}>
-            <Link href={`/run/${runId}/visitor/${s.id}?step=${s.steps}`} className="-mx-2 flex h-full gap-3 rounded-lg p-2 hover:bg-tint-strong">
+            <Link href={`/run/${runId}/visitor/${s.id}?step=${s.steps}`} className="group -mx-2 flex h-full gap-3 rounded-lg p-2 transition-colors hover:bg-tint-strong">
               <Avatar persona={s.persona} status={s.status} size={36} />
               <span className="min-w-0 text-sm"><span className="font-medium">{s.persona.name}</span> <span className="text-muted">on {pageName(s.last_page ?? "/")}</span><span className="mt-0.5 block text-ink-2">{s.ending}</span></span>
             </Link>

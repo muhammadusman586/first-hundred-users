@@ -7,13 +7,13 @@ import { Logo } from "../landing/Logo";
 
 export type Counts = { visits: number; problems: number };
 
-const row = "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=page]:bg-tint-strong aria-[current=page]:font-medium aria-[current=page]:text-ink max-lg:min-h-11";
+const row = "group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=page]:bg-tint-strong aria-[current=page]:font-medium aria-[current=page]:text-ink max-lg:min-h-11";
 const heading = "px-2.5 pb-1.5 text-xs font-medium text-muted";
 
 function Item({ href, icon: Icon, label, count, current }: { href: string; icon: LucideIcon; label: string; count?: number; current: boolean }) {
   return (
     <li><Link href={href} aria-current={current ? "page" : undefined} className={row}>
-      <Icon size={16} strokeWidth={1.75} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{label}</span>
+      <Icon size={16} strokeWidth={1.75} className="shrink-0 transition-[translate] duration-200 ease-out group-hover:translate-x-0.5" /><span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined && count > 0 && <span className="font-mono text-xs text-muted tabular-nums">{count}</span>}
     </Link></li>
   );
