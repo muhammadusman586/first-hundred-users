@@ -4,9 +4,10 @@ import { isId } from "./http";
 import type { Issue, Step } from "./types";
 import { snapshot, type Snapshot } from "./views";
 
-type Note = Pick<Step, "visit_id" | "n" | "page" | "target" | "snag" | "snag_kind">;
+type Note = Pick<Step, "visit_id" | "n" | "page" | "target" | "snag" | "snag_kind"> & { seat: number };
 type Finding = { issue: Issue; notes: Note[] };
-export type Change = { before?: Issue; after?: Issue };
+type Coverage = { returned: number; affected: number };
+export type Change = { before?: Issue; after?: Issue; candidates?: Issue[]; coverage?: Coverage };
 
 function findings(issues: Issue[], steps: Note[]): Finding[] {
   const notes = new Map(steps.filter(s => s.snag).map(s => [`${s.visit_id}:${s.n}`, s]));
@@ -20,26 +21,37 @@ const clean = (text: string | null) => text?.trim().toLowerCase().replace(/\s+/g
 const common = new Set("this that with from have there button cannot could would when does nothing click page then they after before still find want need text label link screen here know what where which".split(" "));
 const terms = (text: string | null) => new Set(clean(text).match(/[\p{L}\p{N}]{4,}/gu)?.filter(t => !common.has(t)));
 
+function overlap(a: string | null, b: string | null) {
+  const words = terms(a), other = terms(b);
+  const shared = [...words].filter(t => other.has(t)).length;
+  return { shared, similar: shared >= 2 && shared * 2 >= Math.min(words.size, other.size) };
+}
+
 function score(old: Finding, current: Finding) {
-  if (old.issue.page !== current.issue.page) return 0;
   const proposed = current.issue.suggested_rank === old.issue.rank;
-  let best = 0;
+  const samePath = old.issue.page === current.issue.page;
+  const titles = overlap(old.issue.title, current.issue.title);
+  let possible = proposed || (samePath && titles.similar);
+  let weak = false;
+  let strength = 0;
   for (const a of old.notes) for (const b of current.notes) {
-    if (a.page !== old.issue.page || b.page !== a.page || !a.snag_kind || a.snag_kind !== b.snag_kind) continue;
+    const samePage = a.page === b.page;
+    const sameKind = a.snag_kind && a.snag_kind === b.snag_kind;
     const left = clean(a.target), right = clean(b.target);
-    if (left && right && left !== right) continue;
-    const words = terms(a.snag), other = terms(b.snag);
-    const shared = [...words].filter(t => other.has(t)).length;
-    const same = clean(a.snag) && clean(a.snag) === clean(b.snag);
-    const similar = shared >= 2 && shared * 2 >= Math.min(words.size, other.size);
-    let strength = 0;
-    if (same) strength = 4;
-    else if (left && left === right) strength = 3;
-    else if (similar) strength = 2;
-    else if (proposed && shared) strength = 1;
-    if (strength) best = Math.max(best, strength * 2 + Number(proposed));
+    const control = left && left === right;
+    const named = control && /[\p{L}\p{N}]{2}/u.test(left) && !left.startsWith("(");
+    const { shared, similar } = overlap(a.snag, b.snag);
+    const exact = clean(a.snag) && clean(a.snag) === clean(b.snag);
+    const relatedControl = control && shared && (sameKind || samePage) && (named || titles.shared || shared >= 2);
+    if (exact || similar || relatedControl || (samePage && (named || shared >= 2))) possible = true;
+    if (samePage && sameKind && (shared || control || titles.shared)) weak = true;
+    if (!samePath || !samePage || a.page !== old.issue.page || !sameKind || (left && right && !control)) continue;
+    if (exact) strength = Math.max(strength, 5);
+    else if (similar) strength = Math.max(strength, control ? 4 : 3);
+    else if (named) strength = Math.max(strength, 2);
+    else if (proposed && shared) strength = Math.max(strength, 1);
   }
-  return best;
+  return { weak, possible: possible || strength > 0, value: strength ? strength * 2 + Number(proposed) : 0 };
 }
 
 function uniqueBest(scores: number[]) {
@@ -47,25 +59,51 @@ function uniqueBest(scores: number[]) {
   return best && scores.indexOf(best) === scores.lastIndexOf(best) ? scores.indexOf(best) : -1;
 }
 
-export function compareIssues(before: Issue[], after: Issue[], earlier: Note[], later: Note[], pages: string[]) {
+function coverage({ issue, notes }: Finding, pages: Map<number, Set<string>>): Coverage | undefined {
+  const seats = new Set(notes.map(s => s.seat));
+  if (!seats.size || seats.size !== issue.visitors || notes.length !== issue.evidence.length) return;
+  const missed = new Set(notes.filter(s => !pages.get(s.seat)?.has(s.page)).map(s => s.seat));
+  return { returned: seats.size - missed.size, affected: seats.size };
+}
+
+export function compareIssues(before: Issue[], after: Issue[], earlier: Note[], later: Note[]) {
   const old = findings(before, earlier), current = findings(after, later);
   const scores = old.map(a => current.map(b => score(a, b)));
-  const reached = new Set(pages);
-  const matched = new Set<number>();
-  const groups: Record<"gone" | "still" | "new" | "unreached", Change[]> = { gone: [], still: [], new: [], unreached: [] };
-  old.forEach(({ issue, notes }, i) => {
-    const j = uniqueBest(scores[i]);
-    if (j >= 0 && uniqueBest(scores.map(row => row[j])) === i) {
-      matched.add(j);
-      groups.still.push({ before: issue, after: after[j] });
-    } else if (!reached.has(issue.page) || notes.some(s => !reached.has(s.page))) {
-      groups.unreached.push({ before: issue });
-    } else {
-      groups.gone.push({ before: issue });
+  const pages = new Map<number, Set<string>>();
+  for (const { seat, page } of later) {
+    if (!pages.has(seat)) pages.set(seat, new Set());
+    pages.get(seat)!.add(page);
+  }
+  const matches = scores.map(row => uniqueBest(row.map(s => s.value)));
+  const confirmed = matches.map((j, i) => j >= 0 && uniqueBest(scores.map(row => row[j].value)) === i ? j : -1);
+  const claimed = new Set(confirmed);
+  scores.forEach((row, i) => {
+    if (confirmed[i] >= 0) return;
+    row.forEach((item, k) => {
+      item.possible ||= item.weak;
+      if (item.possible) claimed.add(k);
+    });
+  });
+  const groups: Record<"gone" | "still" | "new" | "unreached" | "uncertain", Change[]> = {
+    gone: [], still: [], new: [], unreached: [], uncertain: [],
+  };
+  old.forEach((finding, i) => {
+    const j = confirmed[i];
+    const change: Change = { before: finding.issue };
+    const candidates = after.filter((_, k) => scores[i][k].possible && (j < 0 || !claimed.has(k)));
+    if (candidates.length) change.candidates = candidates;
+    if (j >= 0) {
+      groups.still.push({ ...change, after: after[j] });
+      return;
     }
+    const seen = coverage(finding, pages);
+    if (seen) change.coverage = seen;
+    if (candidates.length || !seen) groups.uncertain.push(change);
+    else if (seen.returned < seen.affected) groups.unreached.push(change);
+    else groups.gone.push(change);
   });
   after.forEach((issue, j) => {
-    if (!matched.has(j)) groups.new.push({ after: issue });
+    if (!scores.some(row => row[j].possible)) groups.new.push({ after: issue });
   });
   return groups;
 }
@@ -84,8 +122,8 @@ export function pairSeats(before: Snapshot, after: Snapshot) {
 }
 
 const notesFor = (id: string) => rows<Note>(`
-  select s.visit_id, s.n, s.page, s.target, s.snag, s.snag_kind from steps s
-  join visits v on v.id = s.visit_id where v.run_id = $1 and s.snag is not null`, [id]);
+  select v.seat, s.visit_id, s.n, s.page, s.target, s.snag, s.snag_kind from steps s
+  join visits v on v.id = s.visit_id where v.run_id = $1`, [id]);
 
 export async function comparison(id: string) {
   if (!isId(id)) return;
@@ -98,6 +136,6 @@ export async function comparison(id: string) {
   const pairs = pairSeats(before, after);
   if (!pairs) return;
   const [earlier, later] = await Promise.all([notesFor(a.id), notesFor(b.id)]);
-  const groups = compareIssues(before.issues, after.issues, earlier, later, after.pages);
+  const groups = compareIssues(before.issues, after.issues, earlier, later);
   return { before, after, groups, changed: pairs.filter(p => p.before.status !== p.after.status) };
 }
