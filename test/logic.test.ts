@@ -12,6 +12,7 @@ describe("where visitors may go", () => {
     for (const u of ["http://localhost", "http://127.1", "http://2130706433", "http://0x7f.1", "http://[::1]", "http://[::ffff:127.0.0.1]"]) expect(await isPublic(new URL(u)), u).toBe(false);
   });
   test("only web addresses are read", () => {
+    expect(readUrl("127.0.0.1:3061").href).toBe("http://127.0.0.1:3061/");
     expect(readUrl("example.com").href).toBe("https://example.com/");
     for (const u of ["file:///etc/passwd", "javascript:alert(1)", "https://me:secret@example.com", ""]) expect(() => readUrl(u), u).toThrow();
   });
@@ -60,4 +61,15 @@ test("only matching local origins may control visits", async () => {
   expect(check("null")).toBe(true);
   expect(check("http://localhost:3051")).toBe(true);
   expect(check(url, "example.com")).toBe(true);
+});
+
+test("a snag affecting all three keyboard visitors ranks above individual final snags", () => {
+  const visits = makeCrowd(10).map((persona, i) => ({
+    id: String(i), status: "left" as const, persona: { ...persona, hands: i < 3 ? "keyboard" as const : "mouse" as const },
+  }));
+  const groups = visits.slice(0, 7).map(({ id }) => ({ title: id, why: "", fix: "", snags: [id] }));
+  const keys = visits.slice(0, 3).map(({ id }) => ({ visit: id, id: "key" + id, page: "/", n: 1 }));
+  const later = visits.map(({ id }) => ({ visit: id, id, page: "/next", n: 2 }));
+  groups.push({ title: "Keyboard", why: "", fix: "", snags: keys.map(k => k.id) });
+  expect(weigh(groups, [...keys, ...later], visits)[0]).toMatchObject({ title: "Keyboard", visitors: 3, stopped: 0 });
 });

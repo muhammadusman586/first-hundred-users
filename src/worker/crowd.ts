@@ -6,6 +6,7 @@ import { saveShot } from "../lib/shots";
 import type { Issue, Run, Step, Visit } from "../lib/types";
 import { visit } from "../lib/visit";
 
+const attempts = 3;
 const LEASE = "90 seconds";
 
 export async function claim(): Promise<(Visit & { run: Run }) | undefined> {
@@ -14,7 +15,7 @@ export async function claim(): Promise<(Visit & { run: Run }) | undefined> {
     where id = (
       select v.id from visits v join runs r on r.id = v.run_id
       where r.status = 'visiting' and r.cost < r.budget
-        and (v.status = 'waiting' or (v.status = 'visiting' and v.lease_until < now() and v.attempts < 3))
+        and (v.status = 'waiting' or (v.status = 'visiting' and v.lease_until < now() and v.attempts < ${attempts}))
       order by r.created_at, v.seat limit 1 for update of v skip locked
     ) returning *`);
   if (!found) return;
@@ -35,10 +36,26 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
     if (!(await isPublic(home))) throw new Error("That address is not on the public internet");
     const result = await visit(browser, home, run.goal, job.persona, run.may_submit, {
       step: async (s, image) => {
-        await saveShot(run.id, job.id, s.n, image);
-        await db().query("insert into steps (visit_id, n, page, title, thought, patience, action, target, box, snag, snag_kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [job.id, s.n, s.page, s.title, s.thought, s.patience, s.action, s.target, s.box, s.snag, s.snag_kind]);
-        await db().query("update visits set last_page = $2 where id = $1", [job.id, s.page]);
+        const client = await db().connect();
+        try {
+          await client.query("begin");
+          const owned = await client.query("select 1 from visits where id = $1 and attempts = $2 and status = 'visiting' for update", mine);
+          if (!owned.rowCount) {
+            await client.query("rollback");
+            return false;
+          }
+          await saveShot(run.id, job.id, s.n, image);
+          await client.query("insert into steps (visit_id, n, page, title, thought, patience, action, target, box, snag, snag_kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [job.id, s.n, s.page, s.title, s.thought, s.patience, s.action, s.target, s.box, s.snag, s.snag_kind]);
+          await client.query("update visits set last_page = $2 where id = $1", [job.id, s.page]);
+          await client.query("commit");
+        } catch (error) {
+          await client.query("rollback");
+          throw error;
+        } finally {
+          client.release();
+        }
         await tell(run.id);
+        return true;
       },
       after: async (n, text) => { await db().query("update steps set result = $3 where visit_id = $1 and n = $2", [job.id, n, text]); },
       spent: async (cost) => { await db().query("update runs set cost = cost + $2 where id = $1", [run.id, cost]); },
@@ -49,8 +66,8 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
   } catch (error) {
     const message = error instanceof Error ? error.message.split("\n")[0].slice(0, 200) : "Unknown problem";
     console.error(`Visitor ${job.seat} could not finish: ${message}`);
-    if (job.attempts < 2) await db().query("update visits set status = 'waiting', lease_until = null where id = $1 and attempts = $2 and status = 'visiting'", mine);
-    else await end("failed", message);
+    if (job.attempts < attempts) await db().query("update visits set status = 'waiting', lease_until = null where id = $1 and attempts = $2 and status = 'visiting'", mine);
+    else await end("failed", "This visitor could not finish after three tries. Check that the site opens and try again.");
   } finally {
     clearInterval(beat);
     await tell(run.id);
@@ -58,7 +75,7 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
 }
 
 export async function wrapUp() {
-  await db().query("update visits v set status = 'failed', ending = 'The browser stopped working', lease_until = null where status = 'visiting' and lease_until < now() and attempts >= 3");
+  await db().query(`update visits v set status = 'failed', ending = 'The browser stopped working', lease_until = null where status = 'visiting' and lease_until < now() and attempts >= ${attempts}`);
   await db().query("update visits v set status = 'stopped' from runs r where r.id = v.run_id and v.status = 'waiting' and (r.status <> 'visiting' or r.cost >= r.budget)");
   const [run] = await rows<Run>(`
     update runs set status = 'reading', lease_until = now() + interval '3 minutes' where id = (
@@ -78,13 +95,18 @@ export async function wrapUp() {
     if (visits.every((v) => ["failed", "stopped"].includes(v.status) && !v.last_page)) throw new Error(visits.find((v) => v.ending)?.ending ?? "No visitor could open the site");
     const steps = await rows<Step>("select s.* from steps s join visits v on v.id = s.visit_id where v.run_id = $1 order by v.seat, s.n", [run.id]);
     const previous = run.previous_id ? await rows<Issue>("select * from issues where run_id = $1 order by rank", [run.previous_id]) : [];
-    const { issues, cost } = await findIssues(run.goal, visits, steps, previous);
+    if (full && steps.some((step) => step.snag)) {
+      await db().query("update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1", [run.id, full]);
+      return void (await tell(run.id));
+    }
+    const issues = await findIssues(run.goal, visits, steps, previous, run.budget - run.cost,
+      async (cost) => { await db().query("update runs set cost = cost + $2 where id = $1", [run.id, cost]); });
     const client = await db().connect();
     try {
       await client.query("begin");
       await client.query("delete from issues where run_id = $1", [run.id]);
       for (const [i, x] of issues.entries()) await client.query("insert into issues (run_id, rank, title, why, fix, page, evidence, visitors, stopped, suggested_rank) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [run.id, i + 1, x.title, x.why, x.fix, x.page, JSON.stringify(x.evidence), x.visitors, x.stopped, x.suggested_rank]);
-      await client.query("update runs set status = 'done', cost = cost + $2, problem = $3, finished_at = now(), lease_until = null where id = $1", [run.id, cost, full]);
+      await client.query("update runs set status = 'done', problem = $2, finished_at = now(), lease_until = null where id = $1", [run.id, full]);
       await client.query("commit");
     } catch (error) {
       await client.query("rollback");
@@ -93,7 +115,7 @@ export async function wrapUp() {
       client.release();
     }
   } catch (error) {
-    await db().query("update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1", [run.id, error instanceof Error ? error.message.slice(0, 300) : "Unknown problem"]);
+    await db().query("update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1", [run.id, error instanceof Error && error.message === "Grouping limit" ? "There was not enough AI budget left to group these notes." : "Could not finish reviewing this visit. Check the visitor replays and try again."]);
   }
   await tell(run.id);
 }

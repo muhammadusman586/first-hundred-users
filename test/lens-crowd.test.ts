@@ -59,7 +59,7 @@ test("a visit can be stopped and then deleted, and its screenshots go with it", 
   expect(existsSync(shotPath(run.id, job.id, 1))).toBe(false);
 });
 
-test.fails("deleting a stopped visit while a visitor is mid-step leaves no screenshots behind", async () => {
+test("deleting a stopped visit while a visitor is mid-step leaves no screenshots behind", async () => {
   fake.delay = 1500;
   const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
@@ -74,7 +74,7 @@ test.fails("deleting a stopped visit while a visitor is mid-step leaves no scree
   expect(left).toBe(false);
 });
 
-test.fails("a visitor sent home records nothing more", async () => {
+test("a visitor sent home records nothing more", async () => {
   fake.delay = 1200;
   const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
@@ -94,7 +94,7 @@ test("a visit that is still running cannot be deleted", async () => {
   expect(await rows("select 1 from runs where id = $1", [run.id])).toHaveLength(1);
 });
 
-test.fails("money spent on an answer that could not be read is still counted", async () => {
+test("money spent on an answer that could not be read is still counted", async () => {
   fake.broken = true;
   fake.tokens = { input: 100000, output: 1000 };
   const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
@@ -118,12 +118,12 @@ test("the spending limit stops new visitors and the overshoot is at most one ans
   expect(seen.filter((v) => v.status === "stopped").length).toBeGreaterThan(10);
 }, 120000);
 
-test.fails("a page that is not the app's own cannot start a visit through a rebound name", async () => {
+test("a page that is not the app's own cannot start a visit through a rebound name", async () => {
   const response = await createRun(ask("/api/runs", "POST", { "sec-fetch-site": "same-origin", origin: "http://evil.example:3050", host: "evil.example:3050" }, { url, goal, crowd: 5, maySubmit: true, allowed: true }));
   expect(response.status).toBe(403);
 });
 
-test.fails("a page that is not the app's own cannot delete a visit through a rebound name", async () => {
+test("a page that is not the app's own cannot delete a visit through a rebound name", async () => {
   const run = await startRun({ url, goal, crowd: 5, maySubmit: true });
   await db().query("update runs set status = 'done' where id = $1", [run.id]);
   const request = new Request("http://evil.example:3050/api/runs/x", { method: "DELETE", headers: { "sec-fetch-site": "same-origin", origin: "http://evil.example:3050" } });
@@ -137,13 +137,13 @@ test("a cross-site page cannot start or delete anything", async () => {
   expect(sameSite.status).toBe(403);
 });
 
-test.fails("a wrong crowd size is reported as a wrong crowd size", async () => {
+test("a wrong crowd size is reported as a wrong crowd size", async () => {
   const response = await createRun(ask("/api/runs", "POST", {}, { url, goal, crowd: 7, maySubmit: true, allowed: true }));
   expect(response.status).toBe(400);
   expect((await response.json()).error).not.toMatch(/website address/i);
 });
 
-test.fails("live updates carry on after the database connection is cut", async () => {
+test("live updates carry on after the database connection is cut", async () => {
   const got: string[] = [];
   const off = await listen((id) => got.push(id));
   await db().query("select pg_notify('runs', 'before')");
