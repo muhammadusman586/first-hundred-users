@@ -7,6 +7,7 @@ on:
       - compose.yaml
       - docker/**
       - pnpm-lock.yaml
+      - src/proxy.ts
       - src/lib/browser.ts
       - src/lib/gate.ts
       - src/lib/sandbox.ts
@@ -20,13 +21,43 @@ concurrency:
   group: containers-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  POSTGRES_PASSWORD: unused
+  KEY_SECRET: unused
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_bWFkZS11cC5jbGVyay5hY2NvdW50cy5kZXYk
+  CLERK_SECRET_KEY: sk_test_made_up
+
 jobs:
+  sign-in:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Missing Clerk keys are named before anything starts
+        run: |
+          for name in NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY; do
+            if env -u "$name" docker compose config -q 2> said.txt; then exit 1; fi
+            grep "Set $name in .env" said.txt
+          done
+      - name: Only the web app gets the Clerk keys
+        run: test "$(docker compose config --format json | jq -c '[.services | to_entries[] | select(.value | tostring | test("CLERK|made_up")) | .key]')" = '["web"]'
+      - run: docker compose up --build --detach web
+      - name: Sign-in opens and private pages stay closed
+        run: |
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o page.html http://127.0.0.1:3050/sign-in
+          grep -q "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" page.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3050/api/runs)" = 401
+      - name: The secret key is not in the page or the image
+        run: |
+          if grep "$CLERK_SECRET_KEY" page.html; then exit 1; fi
+          if docker run --rm first-hundred-users-web env | grep CLERK; then exit 1; fi
+          docker compose exec -T web printenv CLERK_SECRET_KEY > /dev/null
+      - if: failure()
+        run: docker compose logs web setup
+
   sandbox:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      POSTGRES_PASSWORD: unused
-      KEY_SECRET: unused
     steps:
       - uses: actions/checkout@v7
       - run: docker compose build worker
