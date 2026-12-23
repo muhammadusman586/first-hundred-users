@@ -175,9 +175,15 @@ export function Crumbs() {
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-2 text-sm">
         {trail.map(([label, href], i) => (
-          <li key={label} className="flex min-w-0 items-center gap-2">
+          <li
+            key={label}
+            className={`flex min-w-0 items-center gap-2 ${trail.length > 2 && i === 0 ? "max-sm:hidden" : ""}`}
+          >
             {i > 0 && (
-              <span aria-hidden className="text-faint">
+              <span
+                aria-hidden
+                className={`text-faint ${trail.length > 2 && i === 1 ? "max-sm:hidden" : ""}`}
+              >
                 /
               </span>
             )}

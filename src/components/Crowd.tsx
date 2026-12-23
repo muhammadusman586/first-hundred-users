@@ -366,7 +366,7 @@ function RestartVisit({ run }: { run: Snapshot["run"] }) {
           rel="noreferrer"
           className={button.primary}
         >
-          Open OpenAI billing
+          View OpenAI billing
         </a>
       ) : settings ? (
         <Link href="/app/settings" className={button.primary}>

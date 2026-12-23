@@ -339,6 +339,10 @@ test.skipIf(!up)(
       expect(initial.issues[0]?.title).toBe("Add is out of keyboard reach");
       await page.goto(`${app}/run/${id}/compare`);
       await page.getByRole("heading", { name: "No earlier visit to compare with" }).waitFor();
+      const crumb = page
+        .getByRole("navigation", { name: "Breadcrumb" })
+        .getByText("Compare", { exact: true });
+      expect(await crumb.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       await page.getByRole("link", { name: "Open visit" }).press("Enter");
       await page.waitForURL(`${app}/run/${id}#visit-again`);
       await page.getByRole("button", { name: "Visit again" }).waitFor();
