@@ -35,8 +35,8 @@ const questions = [
     "In one small test on our own shop with 10 planted problems, 10 visitors found 7. Expect it to miss some.",
   ],
   [
-    "What do I need to run it?",
-    "Node 22 or newer, pnpm, PostgreSQL and an OpenAI API key. It runs on your own computer, so there is no account to make.",
+    "What do I need to start?",
+    "A free account and the address of your website. Your visits are private to your account.",
   ],
   [
     "What does it cost?",
@@ -48,7 +48,7 @@ const questions = [
   ],
   [
     "Where do the recordings go?",
-    "They are saved on your computer. Screenshots are also sent to OpenAI, because that is how a visitor sees the page.",
+    "They are saved with your visit, and only your account can open them. Screenshots are also sent to OpenAI, because that is how a visitor sees the page.",
   ],
 ];
 
