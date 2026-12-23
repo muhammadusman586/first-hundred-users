@@ -32,7 +32,7 @@ export function VisitAgain({ run }: { run: Run }) {
           <Mark name="compare" />Compare visits
         </Link>
       )}
-      <p className="text-xs text-soft tabular-nums">Same {run.crowd} visitors · ${run.budget.toFixed(2)} AI limit · {run.may_submit ? "Forms may be sent again" : "No forms sent"}</p>
+      <p className="text-xs text-soft">Same {run.crowd} visitors · ${run.budget.toFixed(2)} AI limit · {run.may_submit ? "Forms may be sent again" : "No forms sent"}</p>
       {error && <p role="alert" className="text-stuck">{error}</p>}
     </div>
   );
