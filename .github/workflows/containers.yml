@@ -1,0 +1,44 @@
+name: Containers
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - compose.yaml
+      - docker/**
+      - pnpm-lock.yaml
+      - src/lib/browser.ts
+      - src/lib/gate.ts
+      - src/lib/sandbox.ts
+      - src/worker/sandbox.ts
+      - .github/workflows/containers.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: containers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      POSTGRES_PASSWORD: unused
+      OPENAI_API_KEY: unused
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build worker
+      - name: The worker is an ordinary user
+        run: test "$(docker compose run --rm --no-deps worker id -u)" = 1000
+      - name: Chromium's sandbox is on
+        run: docker compose run --rm --no-deps worker node_modules/.bin/tsx src/worker/sandbox.ts
+      - name: The worker refuses without our seccomp profile
+        run: |
+          if docker run --rm --cap-drop ALL --security-opt no-new-privileges:true first-hundred-users-worker node_modules/.bin/tsx src/worker/sandbox.ts > said.txt 2>&1; then
+            cat said.txt
+            exit 1
+          fi
+          cat said.txt
+          grep "No visitors were started" said.txt

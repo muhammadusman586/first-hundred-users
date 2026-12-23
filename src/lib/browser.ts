@@ -2,6 +2,7 @@ import { chromium, devices, type Browser, type BrowserContext, type Page } from 
 import sharp from "sharp";
 import { openGate } from "./gate";
 import { sameSite } from "./guard";
+import { browserEnv, sandboxed } from "./sandbox";
 import type { Box, Persona } from "./types";
 
 export type Thing = {
@@ -29,6 +30,7 @@ export async function launch() {
   const browser = await chromium
     .launch({
       chromiumSandbox: true,
+      env: browserEnv(),
       proxy: { server: `http://127.0.0.1:${gate.port}`, bypass: "<-loopback>" },
       args: [
         "--disable-dev-shm-usage",
@@ -41,6 +43,10 @@ export async function launch() {
       throw error;
     });
   browser.on("disconnected", () => gate.close());
+  if (!(await sandboxed(browser).catch(() => false))) {
+    await browser.close();
+    throw new Error("Chromium opened, but its sandbox is not on");
+  }
   return browser;
 }
 

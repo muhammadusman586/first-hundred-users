@@ -28,4 +28,12 @@ Open http://127.0.0.1:3050/app. The first build downloads Chromium and its syste
 - The web app and worker share KEY_SECRET. Each person adds their own OpenAI key in Settings.
 - `docker/seccomp.json` is Docker's own default profile plus permission for `clone`, `setns`, `unshare` and `chroot`, which Chromium needs to build its sandbox. The worker does not need administrator rights for it.
 
-The worker requests Chromium's sandbox explicitly. Check worker startup and a practice visit on a host with user namespaces enabled before relying on this setup. A failed launch does not fall back to an unsandboxed browser.
+When it starts, the worker opens Chromium and asks the system whether the page is really inside a sandbox. If not, it stops with "No visitors were started" and never opens a website. It does not fall back to an open browser.
+
+To check a server before relying on it:
+
+```bash
+docker compose run --rm --no-deps worker node_modules/.bin/tsx src/worker/sandbox.ts
+```
+
+If the server refuses, it blocks user namespaces. Allow them on the server. Do not run the worker as root, add `SYS_ADMIN` or turn the sandbox off.
