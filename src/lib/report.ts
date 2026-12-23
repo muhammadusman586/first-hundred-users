@@ -6,23 +6,57 @@ function literal(value: string) {
 }
 
 function describe(p: Persona) {
-  return literal([p.name, p.device, p.hands === "keyboard" ? "keyboard only" : p.hands, p.sight + " eyesight",
-    p.line + " connection", p.english + " English", p.temper].join(", "));
+  return literal(
+    [
+      p.name,
+      p.device,
+      p.hands === "keyboard" ? "keyboard only" : p.hands,
+      p.sight + " eyesight",
+      p.line + " connection",
+      p.english + " English",
+      p.temper,
+    ].join(", "),
+  );
 }
 
-export function bugReport(run: Run, issue: Issue, affected: Persona[], name: string, steps: Step[], address: string) {
+export function bugReport(
+  run: Run,
+  issue: Issue,
+  affected: Persona[],
+  name: string,
+  steps: Step[],
+  address: string,
+) {
   const last = steps.at(-1)!;
   return [
-    "# " + literal(issue.title), "",
+    "# " + literal(issue.title),
+    "",
     "**Page** " + literal(new URL(run.url).origin + last.page),
-    "", "**Goal** " + literal(run.goal),
-    "", "## Affected visitors", ...affected.map(p => "- " + describe(p)),
-    "", "## Steps for " + literal(name),
+    "",
+    "**Goal** " + literal(run.goal),
+    "",
+    "## Affected visitors",
+    ...affected.map((p) => "- " + describe(p)),
+    "",
+    "## Steps for " + literal(name),
     "1. Open " + literal(run.url),
-    ...steps.map((s, i) => (i + 2) + ". " + literal(s.action.replaceAll("_", " ") + (s.target ? " " + s.target : "")) + " on " + literal(s.page)),
-    "", "## What happened", literal(issue.why),
+    ...steps.map(
+      (s, i) =>
+        i +
+        2 +
+        ". " +
+        literal(s.action.replaceAll("_", " ") + (s.target ? " " + s.target : "")) +
+        " on " +
+        literal(s.page),
+    ),
+    "",
+    "## What happened",
+    literal(issue.why),
     ...(last.snag ? ["", literal(last.snag)] : []),
-    "", "## Suggested fix", literal(issue.fix),
-    "", "[Watch the replay](" + address + ")",
+    "",
+    "## Suggested fix",
+    literal(issue.fix),
+    "",
+    "[Watch the replay](" + address + ")",
   ].join("\n");
 }

@@ -7,7 +7,9 @@ const ears = (box.fhuEars ??= new Set());
 
 function reconnect() {
   box.fhuLine = undefined;
-  setTimeout(() => { if (ears.size) void open().catch(() => {}); }, 1000).unref();
+  setTimeout(() => {
+    if (ears.size) void open().catch(() => {});
+  }, 1000).unref();
 }
 
 async function connect() {
@@ -26,6 +28,7 @@ async function connect() {
   }
   ears.forEach((ear) => ear(""));
 }
+
 const open = () => (box.fhuLine ??= connect().catch(reconnect));
 
 export async function listen(ear: Ear) {

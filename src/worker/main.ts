@@ -20,11 +20,12 @@ function dispatch(job: NonNullable<Awaited<ReturnType<typeof claim>>>) {
 
 const atOnce = Math.max(1, Number(process.env.CROWD_AT_ONCE ?? 6));
 let open = true;
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => {
-  open = false;
-  for (const child of children) if (child.connected) child.disconnect();
-  setTimeout(() => process.exit(0), 8000).unref();
-});
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.once(signal, () => {
+    open = false;
+    for (const child of children) if (child.connected) child.disconnect();
+    setTimeout(() => process.exit(0), 8000).unref();
+  });
 
 const active = new Set<Promise<void>>();
 console.log(`The crowd is ready, ${atOnce} at a time`);
@@ -33,7 +34,9 @@ while (open) {
     while (open && active.size < atOnce) {
       const job = await claim();
       if (!job || !open) break;
-      const task: Promise<void> = dispatch(job).catch((error) => console.error(error)).finally(() => active.delete(task));
+      const task: Promise<void> = dispatch(job)
+        .catch((error) => console.error(error))
+        .finally(() => active.delete(task));
       active.add(task);
     }
     if (open) await wrapUp();
@@ -42,5 +45,6 @@ while (open) {
   }
   await Promise.race([new Promise((done) => setTimeout(done, 1000)), ...active]);
 }
+
 await Promise.allSettled(active);
 process.exit(0);

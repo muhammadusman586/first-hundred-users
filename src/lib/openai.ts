@@ -7,30 +7,63 @@ const price = {
   "gpt-6.1-terra": [1, 0.05, 5],
   "gpt-6.2-sol": [2, 0.1, 10],
 } as const;
+
 export type Model = keyof typeof price;
 
 let client: OpenAI | undefined;
 const openai = () => (client ??= new OpenAI({ timeout: 60_000, maxRetries: 3 }));
 
-export const picture = (jpeg: Buffer): ResponseInputContent => ({ type: "input_image", detail: "high", image_url: `data:image/jpeg;base64,${jpeg.toString("base64")}` });
+export const picture = (jpeg: Buffer): ResponseInputContent => ({
+  type: "input_image",
+  detail: "high",
+  image_url: `data:image/jpeg;base64,${jpeg.toString("base64")}`,
+});
+
 export const words = (text: string): ResponseInputContent => ({ type: "input_text", text });
 
-export async function ask<T extends z.ZodType>(model: Model, schema: T, rules: string, content: ResponseInputContent[], effort: "low" | "medium" = "low", spent?: (cost: number) => Promise<void>, budget?: number): Promise<{ answer: z.infer<T>; cost: number }> {
+export async function ask<T extends z.ZodType>(
+  model: Model,
+  schema: T,
+  rules: string,
+  content: ResponseInputContent[],
+  effort: "low" | "medium" = "low",
+  spent?: (cost: number) => Promise<void>,
+  budget?: number,
+): Promise<{ answer: z.infer<T>; cost: number }> {
   let cost = 0;
   for (let attempt = 0; ; attempt++) {
     const [fresh, cached, out] = price[model];
-    const bytes = budget === undefined ? 0 : Buffer.byteLength(JSON.stringify({ rules, content, schema: z.toJSONSchema(schema) })) + 1024;
-    const max = budget === undefined ? undefined : Math.min(8192, Math.floor(((budget - cost) * 1e6 - bytes * fresh) / out));
+    const bytes =
+      budget === undefined
+        ? 0
+        : Buffer.byteLength(JSON.stringify({ rules, content, schema: z.toJSONSchema(schema) })) +
+          1024;
+    const max =
+      budget === undefined
+        ? undefined
+        : Math.min(8192, Math.floor(((budget - cost) * 1e6 - bytes * fresh) / out));
     if (max !== undefined && max < 256) throw new Error("Grouping limit");
     const response = await openai().responses.create({
-      model, max_output_tokens: max, reasoning: { effort }, store: false, instructions: rules,
+      model,
+      max_output_tokens: max,
+      reasoning: { effort },
+      store: false,
+      instructions: rules,
       input: [{ role: "user", content }],
-      text: { format: { type: "json_schema", name: "answer", strict: true, schema: z.toJSONSchema(schema) as Record<string, unknown> } },
+      text: {
+        format: {
+          type: "json_schema",
+          name: "answer",
+          strict: true,
+          schema: z.toJSONSchema(schema) as Record<string, unknown>,
+        },
+      },
     });
     const usage = response.usage;
     if (usage) {
       const reused = usage.input_tokens_details?.cached_tokens ?? 0;
-      const amount = ((usage.input_tokens - reused) * fresh + reused * cached + usage.output_tokens * out) / 1e6;
+      const amount =
+        ((usage.input_tokens - reused) * fresh + reused * cached + usage.output_tokens * out) / 1e6;
       cost += amount;
       await spent?.(amount);
     }

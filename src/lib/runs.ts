@@ -3,12 +3,32 @@ import { visitBudget } from "./policy";
 import { makeCrowd } from "./personas";
 import type { Run } from "./types";
 
-export async function startRun(input: { url: string; goal: string; crowd: number; maySubmit: boolean; budget?: number }) {
+export async function startRun(input: {
+  url: string;
+  goal: string;
+  crowd: number;
+  maySubmit: boolean;
+  budget?: number;
+}) {
   const client = await db().connect();
   try {
     await client.query("begin");
-    const { rows: [run] } = await client.query("insert into runs (url, goal, crowd, may_submit, budget) values ($1,$2,$3,$4,$5) returning *", [input.url, input.goal, input.crowd, input.maySubmit, input.budget ?? visitBudget(input.crowd)]);
-    await client.query("insert into visits (run_id, seat, persona) select $1, ordinality, value from jsonb_array_elements($2::jsonb) with ordinality", [run.id, JSON.stringify(makeCrowd(input.crowd))]);
+    const {
+      rows: [run],
+    } = await client.query(
+      "insert into runs (url, goal, crowd, may_submit, budget) values ($1,$2,$3,$4,$5) returning *",
+      [
+        input.url,
+        input.goal,
+        input.crowd,
+        input.maySubmit,
+        input.budget ?? visitBudget(input.crowd),
+      ],
+    );
+    await client.query(
+      "insert into visits (run_id, seat, persona) select $1, ordinality, value from jsonb_array_elements($2::jsonb) with ordinality",
+      [run.id, JSON.stringify(makeCrowd(input.crowd))],
+    );
     await client.query("commit");
     return run as Run;
   } catch (error) {
@@ -19,10 +39,12 @@ export async function startRun(input: { url: string; goal: string; crowd: number
   }
 }
 
-export const getRun = async (id: string) => (await rows<Run>("select * from runs where id = $1", [id]))[0];
+export const getRun = async (id: string) =>
+  (await rows<Run>("select * from runs where id = $1", [id]))[0];
 
 export async function repeatRun(id: string) {
-  const [run] = await rows<Run>(`
+  const [run] = await rows<Run>(
+    `
     with original as (
       select * from runs where id = $1 and status = 'done' for share
     ), next_run as (
@@ -35,6 +57,8 @@ export async function repeatRun(id: string) {
       insert into visits (run_id, seat, persona)
       select r.id, v.seat, v.persona from next_run r join visits v on v.run_id = r.previous_id
     )
-    select * from next_run`, [id]);
+    select * from next_run`,
+    [id],
+  );
   return run;
 }
