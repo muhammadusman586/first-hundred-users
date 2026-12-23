@@ -73,6 +73,9 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
       await fetch(app + "/api/key", { method: "DELETE" });
       await page.goto(app + "/app");
       await guide.waitFor();
+      const skip = page.getByRole("link", { name: "Skip to content" });
+      await skip.focus();
+      expect((await skip.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       expect(await guide.getByRole("listitem").count()).toBe(3);
       for (const theme of ["Light", "Dark"]) {
         await page.getByRole("button", { name: theme, exact: true }).click();
@@ -109,6 +112,8 @@ test.skipIf(!up)(
     await page.goto(`${app}/app/visits`);
     const card = page.locator(`main a[href="/run/${id}"]`);
     await card.waitFor();
+    expect(await card.locator("time").isVisible()).toBe(true);
+    expect(await card.locator("time").innerText()).toMatch(/\d+ \w+,? \d{2}:\d{2}/);
     expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "New visit" }).click();

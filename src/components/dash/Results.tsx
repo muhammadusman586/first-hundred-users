@@ -279,7 +279,7 @@ export function VisitTable({ trips }: { trips: Trip[] }) {
                 </span>
                 <time
                   dateTime={new Date(t.created_at).toISOString()}
-                  className="text-muted max-xl:hidden"
+                  className="text-muted tabular-nums max-xl:col-span-2 max-xl:text-xs"
                 >
                   {time.format(new Date(t.created_at))}
                 </time>
