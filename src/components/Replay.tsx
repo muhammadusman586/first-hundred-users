@@ -123,10 +123,11 @@ export function Replay({
   }, [at, go]);
 
   useEffect(() => {
-    if (at < last) new Image().src = `/api/shots/${visit.id}/${steps[at + 1].n}`;
+    if (at < last && !visit.shots_gone)
+      new Image().src = `/api/shots/${visit.id}/${steps[at + 1].n}`;
     const row = list.current?.children[at] as HTMLElement | undefined;
     if (row) list.current!.scrollTo({ top: row.offsetTop - 80, behavior: "smooth" });
-  }, [at, last, steps, visit.id]);
+  }, [at, last, steps, visit.id, visit.shots_gone]);
 
   const show = (to: number) => {
     go(to);
@@ -145,9 +146,10 @@ export function Replay({
         page={step.page}
         alt={`What ${p.name} saw on ${pageName(step.page)}`}
         box={step.box}
+        gone={visit.shots_gone}
         className={tall ? "max-md:max-w-60" : ""}
       />
-      {p.sight === "weak" && (
+      {p.sight === "weak" && !visit.shots_gone && (
         <p className={`mx-auto mt-2 text-xs text-muted ${tall ? "max-w-60 md:max-w-72" : ""}`}>
           Blurred on purpose, as {p.name} sees it
         </p>

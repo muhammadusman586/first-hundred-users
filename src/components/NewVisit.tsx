@@ -2,7 +2,7 @@
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { visitBudget, successRule } from "@/lib/policy";
+import { shotDays, visitBudget, successRule } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
 import { button, Card, IconTile, type Tone } from "./ui";
@@ -133,6 +133,9 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
               <span>This is my website, or I have permission to test it</span>
             </label>
           </div>
+          <p className="text-sm text-muted">
+            Screenshots are deleted {shotDays} days after the visit ends. The written results stay.
+          </p>
           {error && (
             <p
               role="alert"

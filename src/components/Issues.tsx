@@ -235,6 +235,7 @@ function Detail({ hurt: { issue, proof, groups, only, later }, run }: { hurt: Hu
           <div className={`mt-4 grid gap-5 ${tall ? "sm:grid-cols-[16rem_1fr]" : ""}`}>
             <Screen
               box={one.box}
+              gone={one.seat.shots_gone}
               visit={one.seat.id}
               n={one.n}
               device={one.seat.persona.device}
