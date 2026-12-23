@@ -106,9 +106,7 @@ function Detail({ hurt: { issue, proof, groups, only, later }, run }: { hurt: Hu
               <li key={seat.id}><button type="button" aria-pressed={i === at} aria-label={`${seat.persona.name}, ${doing[seat.status]}`} title={seat.persona.name} onClick={() => setAt(i)} className="grid size-11 place-items-center rounded-full transition-colors hover:bg-tint-strong aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-inset"><Avatar persona={seat.persona} status={seat.status} size={34} /></button></li>
             ))}
           </ul>
-          <TryChange key={"retry" + one.visit} run={run} issue={issue.id} seat={one.seat} />
-          <CopyReport key={one.visit} run={runId} issue={issue.id} visit={one.visit} />
-          <div className={`mt-3 grid gap-5 ${tall ? "sm:grid-cols-[16rem_1fr]" : ""}`}>
+          <div className={`mt-4 grid gap-5 ${tall ? "sm:grid-cols-[16rem_1fr]" : ""}`}>
             <Screen box={one.box} visit={one.seat.id} n={one.n} device={one.seat.persona.device} page={issue.page} alt={`What ${one.seat.persona.name} saw when this happened`} />
             <div className={tall ? "grid content-start gap-6" : "grid gap-6 md:grid-cols-2"}>
               <div>
@@ -116,7 +114,6 @@ function Detail({ hurt: { issue, proof, groups, only, later }, run }: { hurt: Hu
                 {one.snag && <p className="mt-1.5 text-sm text-bad">{one.snag}</p>}
                 {one.thought && <p className="mt-1.5 text-sm text-ink-2">“{one.thought}”</p>}
                 {one.seat.ending && <p className="mt-1.5 text-sm text-muted">{one.seat.ending}</p>}
-                <Link href={`/run/${runId}/visitor/${one.seat.id}?step=${one.n}&issue=${issue.rank}`} className={`${button.quiet} mt-4`}><CirclePlay size={16} strokeWidth={1.75} />Watch from this step</Link>
               </div>
               <div>
                 <h4 className="text-sm font-medium">Who it hurt</h4>
@@ -126,8 +123,13 @@ function Detail({ hurt: { issue, proof, groups, only, later }, run }: { hurt: Hu
                   ))}
                 </ul>
               </div>
+              <div className="flex flex-wrap items-center gap-2 md:col-span-full">
+                <Link href={`/run/${runId}/visitor/${one.seat.id}?step=${one.n}&issue=${issue.rank}`} className={button.quiet}><CirclePlay size={16} strokeWidth={1.75} />Watch from this step</Link>
+                <CopyReport key={one.visit} run={runId} issue={issue.id} visit={one.visit} />
+              </div>
             </div>
           </div>
+          <TryChange key={"retry" + one.visit} run={run} issue={issue.id} seat={one.seat} />
         </div>
       )}
     </div>

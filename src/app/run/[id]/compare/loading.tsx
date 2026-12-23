@@ -7,14 +7,9 @@ export default function Loading() {
       <Skeleton className="h-4 w-32" />
       <Skeleton className="mt-2 h-9 w-1/2" />
       <Skeleton className="mt-2 h-5 w-2/3" />
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <Skeleton className="h-40" />
-        <Skeleton className="h-40" />
-      </div>
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_21rem]">
-        <Skeleton className="h-64" />
-        <Skeleton className="h-64" />
-      </div>
+      <Skeleton className="mt-6 h-72 rounded-xl" />
+      <Skeleton className="mt-10 h-6 w-48" />
+      <Skeleton className="mt-4 h-96 rounded-xl" />
     </div>
   );
 }

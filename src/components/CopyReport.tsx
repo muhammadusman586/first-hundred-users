@@ -26,7 +26,7 @@ export function CopyReport({ run, issue, visit }: { run: string; issue: string; 
     }
   }
   return (
-    <div className="mt-4">
+    <div className={manual ? "basis-full" : ""}>
       <button className={button.quiet} disabled={state === "Copying…"} onClick={copy} aria-live="polite"><Copy size={16} />{state}</button>
       {manual ? <label className="mt-2 block text-sm">Clipboard unavailable. Select and copy the Markdown below.
         <textarea className="mt-2 block w-full rounded-lg border border-line bg-tint p-3" rows={6} readOnly onFocus={e => e.target.select()} value={manual} />
