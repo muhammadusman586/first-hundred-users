@@ -14,7 +14,8 @@ export async function keyStatus(owner: string) {
 
 export async function saveKey(owner: string, input: string) {
   const value = input.trim();
-  if (!/^[!-~]{12,1024}$/.test(value)) throw new KeyError("invalid");
+  if (value.length < 12) throw new KeyError("incomplete");
+  if (!/^[!-~]{12,1024}$/.test(value)) throw new KeyError("malformed");
   let encrypted;
   try {
     encrypted = seal(owner, value);

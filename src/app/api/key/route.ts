@@ -22,7 +22,9 @@ async function change(request: Request) {
   } catch (error) {
     if (error instanceof KeyError)
       return problem(
-        error.message,
+        error.reason === "invalid"
+          ? "OpenAI rejected this key. Check the key or try another one."
+          : error.message,
         error.reason === "limited"
           ? 429
           : error.reason === "unavailable" || error.reason === "vault"
