@@ -1,8 +1,10 @@
+import { account, unauthorized } from "@/lib/account";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { bugReport } from "@/lib/report";
 import { replay, snapshot } from "@/lib/views";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
   const url = new URL(request.url);

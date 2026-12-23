@@ -5,5 +5,5 @@ process.env.DATABASE_URL =
 
 export default defineConfig({
   resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
-  test: { testTimeout: 40000, fileParallelism: false },
+  test: { setupFiles: ["./test/account-setup.ts"], testTimeout: 40000, fileParallelism: false },
 });

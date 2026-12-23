@@ -1,3 +1,4 @@
+import { account, unauthorized } from "@/lib/account";
 import { rows } from "@/lib/db";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { dropShots } from "@/lib/shots";
@@ -6,6 +7,7 @@ import { snapshot } from "@/lib/views";
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Context) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
   const found = isId(id) && (await snapshot(id));
@@ -13,6 +15,7 @@ export async function GET(request: Request, { params }: Context) {
 }
 
 export async function DELETE(request: Request, { params }: Context) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
   if (!isId(id)) return problem("Not found", 404);

@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoVisits, SiteFilter, Title, VisitTable } from "@/components/dash/Results";
@@ -13,6 +14,7 @@ export default async function Visits({
 }: {
   searchParams: Promise<{ site?: string; page?: string }>;
 }) {
+  await requireAccount();
   const [everything, { site, page }] = await Promise.all([trips(), searchParams]);
   const all = only(everything, site);
   const last = Math.max(1, Math.ceil(all.length / size));

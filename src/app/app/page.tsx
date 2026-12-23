@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import { CircleCheck, DoorOpen, Footprints, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import {
@@ -21,6 +22,7 @@ export default async function Overview({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
+  await requireAccount();
   const everything = await trips();
   const { site } = await searchParams;
   const all = only(everything, site);

@@ -1,3 +1,4 @@
+import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
 import { isPublic, readUrl } from "@/lib/guard";
 import { fromOutside, problem } from "@/lib/http";
@@ -12,6 +13,7 @@ const Input = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!(await account())) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const input = Input.safeParse(await request.json().catch(() => null));
   if (!input.success) {

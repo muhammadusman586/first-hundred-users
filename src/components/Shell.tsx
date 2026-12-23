@@ -1,3 +1,4 @@
+import { requireAccount } from "@/lib/account";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -10,6 +11,7 @@ import { button } from "./ui";
 
 async function Counted() {
   await connection();
+  await requireAccount();
   const all = await trips();
   const found = await problems(all);
   return <Links counts={{ visits: all.length, problems: found.length }} />;
