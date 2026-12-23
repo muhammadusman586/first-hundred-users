@@ -13,11 +13,11 @@ export const metadata: Metadata = { title: "New visit" };
 export default async function New({
   searchParams,
 }: {
-  searchParams: Promise<{ url?: string; goal?: string; resume?: string; restart?: string }>;
+  searchParams: Promise<{ url?: string; goal?: string; restart?: string }>;
 }) {
   const owner = await requireAccount();
   const hasKey = !!(await keyStatus(owner));
-  const { url, goal, resume, restart } = await searchParams;
+  const { url, goal, restart } = await searchParams;
   const original = restart && isId(restart) ? await getRun(owner, restart) : undefined;
   if (restart && !original) notFound();
   return (
@@ -28,7 +28,6 @@ export default async function New({
       <NewVisit
         hasKey={hasKey}
         draftId={"new-visit:" + owner}
-        resume={!original && resume === "1"}
         url={original?.url ?? url}
         goal={original?.goal ?? goal}
       />

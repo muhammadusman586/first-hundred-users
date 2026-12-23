@@ -41,6 +41,10 @@ test("setup only counts the current account's key and visitor activity", async (
   expect(watching).toContain(`href="/run/${run.id}"`);
   expect(await dashboard("missing.example")).not.toContain("Your first visit");
   await db().query("update visits set last_page = '/' where run_id = $1 and seat = 1", [run.id]);
+  expect(await dashboard()).toContain("Watch live");
+  await db().query("update runs set status = 'reading' where id = $1", [run.id]);
+  expect(await dashboard()).toContain("Watch live");
+  await db().query("update runs set status = 'done' where id = $1", [run.id]);
   expect(await dashboard()).not.toContain("Your first visit");
 });
 
