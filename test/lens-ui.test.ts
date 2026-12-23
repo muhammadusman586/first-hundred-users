@@ -41,6 +41,16 @@ test.skipIf(!up)("the home page and a visit page fit a small phone", async () =>
   const phone = await make(340, 700);
   expect(await overflow(phone, app)).toBeLessThanOrEqual(0);
   expect(await overflow(phone, `${app}/run/${id}`)).toBeLessThanOrEqual(0);
+  const page = await phone.newPage();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(app);
+  const card = page.locator(`#past a[href="/run/${id}"]`);
+  await card.waitFor();
+  expect(await card.evaluate((link) => {
+    const { left, right } = link.getBoundingClientRect();
+    return [left, right];
+  })).toEqual([16, 359]);
+  await page.getByText(/AI spending limit .*1\.20/).waitFor();
   await phone.close();
   await fetch(`${app}/api/runs/${id}/stop`, { method: "POST" });
   await finished(id);

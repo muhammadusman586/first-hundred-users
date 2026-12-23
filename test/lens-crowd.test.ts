@@ -148,13 +148,33 @@ test("live updates carry on after the database connection is cut", async () => {
   const off = await listen((id) => got.push(id));
   await db().query("select pg_notify('runs', 'before')");
   await until(async () => got.includes("before"));
+  const before = got.length;
   await db().query("select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and query = 'listen runs'");
   await db().query("select pg_notify('runs', 'gap')");
   await sleep(2500);
-  const nudged = got.length > 1;
+  const nudged = got.length > before && got.slice(before).includes("");
   await db().query("select pg_notify('runs', 'after')");
   await sleep(500);
   off();
   expect(got).toContain("after");
   expect(nudged).toBe(true);
+});
+
+test("grouping cannot start when its input would exhaust the remaining budget", async () => {
+  const run = await startRun({ url, goal, crowd: 5, maySubmit: false, budget: 0.0001 });
+  await db().query("update visits set status = 'left', last_page = '/' where run_id = $1", [run.id]);
+  await db().query(`insert into steps (visit_id,n,page,title,thought,patience,action,snag)
+    select id,1,'/','Home','Help',1,'leave','Cannot find the shop' from visits where run_id = $1`, [run.id]);
+  await wrapUp();
+  expect(fake.calls).toBe(0);
+  expect(await rows("select problem from runs where id = $1", [run.id])).toEqual([{ problem: expect.stringContaining("budget") }]);
+});
+
+test("an expired visitor cannot record a step or revive its lease", async () => {
+  const run = await startRun({ url, goal, crowd: 1, maySubmit: false });
+  const job = (await claim())!;
+  await db().query("update visits set lease_until = now() - interval '1 second' where id = $1", [job.id]);
+  await walk(browser, job);
+  expect(await rows("select 1 from steps where visit_id = $1", [job.id])).toEqual([]);
+  expect(await claim()).toMatchObject({ id: job.id, run_id: run.id, attempts: 2 });
 });

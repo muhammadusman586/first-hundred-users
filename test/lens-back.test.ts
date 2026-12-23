@@ -13,6 +13,7 @@ beforeAll(async () => {
   process.env.PRACTICE_HOSTS = `127.0.0.1:${port}`;
   browser = await launch();
   site = createServer((request, response) => {
+    if (request.url === "/redirect") return void response.writeHead(302, { location: `http://localhost:${port}/` }).end();
     response.setHeader("content-type", "text/html");
     response.end(`<title>Home</title><h1>Welcome</h1><a href="/next">Next</a>`);
   }).listen(port, "127.0.0.1");
@@ -26,4 +27,14 @@ test("going back from the first page does not leave the site on a blank page", a
   const view = await visitor.look();
   expect(view.url).toBe(`${base}/`);
   await visitor.leave();
+});
+
+test("an initial redirect cannot change which site owns the visit", async () => {
+  process.env.PRACTICE_HOSTS = `127.0.0.1:${port},localhost:${port}`;
+  const visitor = await Visitor.enter(browser, new URL(base + "/redirect"), laptop);
+  try {
+    await expect(visitor.open()).rejects.toThrow("redirected to another site");
+  } finally {
+    await visitor.leave();
+  }
 });

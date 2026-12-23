@@ -29,8 +29,8 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
   const { run } = job;
   const mine = [job.id, job.attempts];
   const end = (status: string, ending: string | null, page?: string) =>
-    db().query("update visits set status = $3, ending = $4, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting'", [...mine, status, ending, page ?? null]);
-  const beat = setInterval(() => { db().query(`update visits set lease_until = now() + interval '${LEASE}' where id = $1 and attempts = $2 and status = 'visiting'`, mine).catch(() => {}); }, 25_000);
+    db().query("update visits set status = $3, ending = $4, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()", [...mine, status, ending, page ?? null]);
+  const beat = setInterval(() => { db().query(`update visits set lease_until = now() + interval '${LEASE}' where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()`, mine).catch(() => {}); }, 25_000);
   try {
     const home = readUrl(run.url);
     if (!(await isPublic(home))) throw new Error("That address is not on the public internet");
@@ -39,7 +39,7 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
         const client = await db().connect();
         try {
           await client.query("begin");
-          const owned = await client.query("select 1 from visits where id = $1 and attempts = $2 and status = 'visiting' for update", mine);
+          const owned = await client.query("select 1 from visits where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now() for update", mine);
           if (!owned.rowCount) {
             await client.query("rollback");
             return false;
@@ -57,16 +57,16 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
         await tell(run.id);
         return true;
       },
-      after: async (n, text) => { await db().query("update steps set result = $3 where visit_id = $1 and n = $2", [job.id, n, text]); },
+      after: async (n, text) => { await db().query("update steps s set result = $3 from visits v where s.visit_id = v.id and v.id = $1 and s.n = $2 and v.attempts = $4 and v.status = 'visiting' and v.lease_until > now()", [job.id, n, text, job.attempts]); },
       spent: async (cost) => { await db().query("update runs set cost = cost + $2 where id = $1", [run.id, cost]); },
-      goOn: async () => (await rows("select 1 from visits v join runs r on r.id = v.run_id where v.id = $1 and v.attempts = $2 and v.status = 'visiting' and r.status = 'visiting' and r.cost < r.budget", mine)).length > 0,
+      goOn: async () => (await rows("select 1 from visits v join runs r on r.id = v.run_id where v.id = $1 and v.attempts = $2 and v.status = 'visiting' and v.lease_until > now() and r.status = 'visiting' and r.cost < r.budget", mine)).length > 0,
     });
     if (result) await end(result.status, result.ending, result.page);
     else await end("stopped", null);
   } catch (error) {
     const message = error instanceof Error ? error.message.split("\n")[0].slice(0, 200) : "Unknown problem";
     console.error(`Visitor ${job.seat} could not finish: ${message}`);
-    if (job.attempts < attempts) await db().query("update visits set status = 'waiting', lease_until = null where id = $1 and attempts = $2 and status = 'visiting'", mine);
+    if (job.attempts < attempts) await db().query("update visits set status = 'waiting', lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()", mine);
     else await end("failed", "This visitor could not finish after three tries. Check that the site opens and try again.");
   } finally {
     clearInterval(beat);
@@ -76,7 +76,7 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
 
 export async function wrapUp() {
   await db().query(`update visits v set status = 'failed', ending = 'The browser stopped working', lease_until = null where status = 'visiting' and lease_until < now() and attempts >= ${attempts}`);
-  await db().query("update visits v set status = 'stopped' from runs r where r.id = v.run_id and v.status = 'waiting' and (r.status <> 'visiting' or r.cost >= r.budget)");
+  await db().query("update visits v set status = 'stopped', lease_until = null from runs r where r.id = v.run_id and v.status in ('waiting','visiting') and (r.status <> 'visiting' or r.cost >= r.budget)");
   const [run] = await rows<Run>(`
     update runs set status = 'reading', lease_until = now() + interval '3 minutes' where id = (
       select r.id from runs r where (r.status = 'visiting' or (r.status = 'reading' and r.lease_until < now()))
