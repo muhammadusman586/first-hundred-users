@@ -3,5 +3,10 @@ export const isId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 
 export function fromOutside(request: Request) {
   const site = request.headers.get("sec-fetch-site");
+  const url = new URL(request.url);
+  const host = (request.headers.get("host") ?? url.host).toLowerCase();
+  const origin = request.headers.get("origin");
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?$/.test(host)) return true;
+  if (origin !== null && origin !== url.protocol + "//" + host) return true;
   return site !== null && site !== "same-origin" && site !== "none";
 }

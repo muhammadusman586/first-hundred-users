@@ -51,3 +51,13 @@ describe("counting problems", () => {
     expect(found[0].evidence).toEqual([{ visit: "a", n: 2 }]);
   });
 });
+
+test("only matching local origins may control visits", async () => {
+  const { fromOutside } = await import("@/lib/http");
+  const url = "http://127.0.0.1:3051";
+  const check = (origin: string, host = "127.0.0.1:3051") => fromOutside(new Request(url, { headers: { origin, host } }));
+  expect(check(url)).toBe(false);
+  expect(check("null")).toBe(true);
+  expect(check("http://localhost:3051")).toBe(true);
+  expect(check(url, "example.com")).toBe(true);
+});
