@@ -10,7 +10,7 @@ let touched = 0;
 const port = Number(process.env.TEST_PORT ?? 3091);
 const shopUrl = `http://127.0.0.1:${port}`, secretHost = `127.0.0.1:${port + 1}`, trapUrl = `http://127.0.0.1:${port + 2}`;
 const [laptop, phone, weak, keyboard] = makeCrowd(4);
-const enter = async (who = laptop, url = `${shopUrl}/`) => { const v = await Visitor.enter(browser, new URL(url), who); await v.open(); return v; };
+const enter = async (who = laptop, url = `${shopUrl}/`) => { const v = await Visitor.enter(browser, new URL(url), who, true); await v.open(); return v; };
 
 beforeAll(async () => {
   process.env.PRACTICE_HOSTS = `127.0.0.1:${port},127.0.0.1:${port + 2}`;

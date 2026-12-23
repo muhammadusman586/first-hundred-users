@@ -28,4 +28,4 @@ Open http://127.0.0.1:3050. The first build downloads Chromium and its system pa
 - Only the worker receives the OpenAI key.
 - `docker/seccomp.json` is Docker's own default profile plus permission for `clone`, `setns`, `unshare` and `chroot`, which Chromium needs to build its sandbox. The worker does not need administrator rights for it.
 
-**Chromium's sandbox is still off, because the app starts Chromium without it.** Playwright leaves it off unless told otherwise. `src/lib/browser.ts` needs `chromiumSandbox: true` in `chromium.launch`. The container is ready for that line: with it, Chromium starts sandboxed and all the tests pass.
+The worker requests Chromium's sandbox explicitly. Check worker startup and a practice visit on a host with user namespaces enabled before relying on this setup. A failed launch does not fall back to an unsandboxed browser.

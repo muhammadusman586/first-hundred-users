@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await browser.close(); site.close(); });
 
-test.fails("going back from the first page does not leave the site on a blank page", async () => {
+test("going back from the first page does not leave the site on a blank page", async () => {
   const visitor = await Visitor.enter(browser, new URL(`${base}/`), laptop);
   await visitor.open();
   await visitor.act("back", undefined, "");

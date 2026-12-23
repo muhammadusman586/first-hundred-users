@@ -8,13 +8,13 @@ const run = (mode: string, offset: number) => new Promise<{ code: number | null;
   });
 });
 
-test.fails("a page that opens a window does not crash the worker", async () => {
+test("a page that opens a window does not crash the worker", async () => {
   const { code, out } = await run("script", 0);
   expect(out).toContain("survived");
   expect(code).toBe(0);
 });
 
-test.fails("a link that opens in a new tab does not crash the worker", async () => {
+test("a link that opens in a new tab does not crash the worker", async () => {
   const { code, out } = await run("link", 1);
   expect(out).toContain("survived");
   expect(code).toBe(0);

@@ -10,9 +10,10 @@ export type View = { url: string; title: string; image: Buffer; raw: Buffer; thi
 export async function launch() {
   const gate = await openGate();
   const browser = await chromium.launch({
+    chromiumSandbox: true,
     proxy: { server: `http://127.0.0.1:${gate.port}`, bypass: "<-loopback>" },
     args: ["--disable-dev-shm-usage", "--disable-quic", "--webrtc-ip-handling-policy=disable_non_proxied_udp"],
-  });
+  }).catch((error) => { gate.close(); throw error; });
   browser.on("disconnected", () => gate.close());
   return browser;
 }
@@ -82,8 +83,11 @@ function readPage({ weak }: { weak: boolean }) {
     const value = typed ? checked || (type === "password" ? "•".repeat(field.value.length) : tag === "select" ? (el as HTMLSelectElement).selectedOptions[0]?.text ?? "" : field.value).slice(0, 80) : "";
     const options = tag === "select" ? ` with choices: ${[...(el as HTMLSelectElement).options].slice(0, 15).map((o) => o.text).join(" / ")}` : "";
     const form = field.form;
-    const harmless = !!form && (form.matches("[role=search]") || !!form.querySelector("[type=search]") || form.getAttribute("method")?.toLowerCase() === "get" && !form.querySelector("[type=password],[type=email],[type=tel]"));
-    const submits = !!form && !harmless && (type === "submit" || tag === "button" && field.type === "submit");
+    const search = form?.method === "get" && (form.matches("[role=search]") || !!form.querySelector("[type=search]")) &&
+      [...form.elements].every((item) => item.matches("button,input:is([type=submit],[type=search],[type=text],:not([type]))") && !item.matches("[autocomplete^=cc-],[name*=card i]"));
+    const submits = (!!form && !search && ["submit", "image"].includes(field.type)) ||
+      /fetch\s*\(|sendBeacon|\.submit\(|requestSubmit|XMLHttpRequest/i.test(el.getAttribute("onclick") ?? "") ||
+      /^(place order|pay now|confirm and pay|buy now|book now|send message|create account)\b/i.test(clean);
     things.push({
       ref, kind: (type === "a" ? "link" : typed ? `${type} field` : ["checkbox", "radio"].includes(type) ? type : "button") + options,
       text, value, submits, reach: (el as HTMLElement).tabIndex >= 0 && !field.disabled,
@@ -95,40 +99,62 @@ function readPage({ weak }: { weak: boolean }) {
   return { title: document.title, things, above: page.scrollTop > 8, below: page.scrollTop + vh < page.scrollHeight - 8 };
 }
 
+function historyIndex() {
+  return (window as Window & { navigation?: { currentEntry?: { index: number } } }).navigation?.currentEntry?.index ?? history.length;
+}
+
 export class Visitor {
   notes: string[] = [];
-  private inside = false;
+  private firstHistoryEntry = 0;
   private last = "";
-  private constructor(private context: BrowserContext, public page: Page, private home: URL, private who: Persona) {}
+  private constructor(private context: BrowserContext, public page: Page, private home: URL, private who: Persona, private maySubmit: boolean) {}
 
-  static async enter(browser: Browser, home: URL, who: Persona) {
+  static async enter(browser: Browser, home: URL, who: Persona, maySubmit = false) {
     const context = await browser.newContext({ ...screens[who.device], serviceWorkers: "block", acceptDownloads: false, locale: "en-US" });
     context.setDefaultTimeout(8_000);
     await context.addInitScript({ content: "globalThis.__name ??= (f) => f;" });
     const page = await context.newPage();
-    const visitor = new Visitor(context, page, home, who);
+    const visitor = new Visitor(context, page, home, who, maySubmit);
+    if (!maySubmit) {
+      await context.routeWebSocket("**/*", (socket) => socket.close().catch(() => {}));
+      await context.addInitScript(() => {
+        window.addEventListener("submit", (event) => {
+          const form = event.target;
+          if (form instanceof HTMLFormElement && form.method === "get" &&
+              (form.matches("[role=search]") || form.querySelector("[type=search]")) &&
+              [...form.elements].every((item) => item.matches("button,input:is([type=submit],[type=search],[type=text],:not([type]))") && !item.matches("[autocomplete^=cc-],[name*=card i]"))) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }, true);
+        HTMLFormElement.prototype.submit = function () {};
+      });
+    }
     await context.route("**/*", async (route) => {
-      const request = route.request();
-      if (request.isNavigationRequest() && request.frame() === visitor.page.mainFrame() && visitor.inside) {
-        const url = new URL(request.url());
-        if (!sameSite(visitor.home, url)) {
-          visitor.notes.push(`That link goes to another website (${url.hostname}). You came back.`);
-          return route.abort("aborted");
+      try {
+        const request = route.request();
+        if (!maySubmit && !["GET", "HEAD", "OPTIONS"].includes(request.method())) {
+          visitor.notes.push("Sending is off. The request was blocked.");
+          await route.abort("blockedbyclient");
+          return;
         }
+        if (request.isNavigationRequest() && !sameSite(home, new URL(request.url()))) {
+          visitor.notes.push("That link goes to another website. You stayed here.");
+          await route.abort("aborted");
+          return;
+        }
+        await route.continue();
+      } catch {
+        await route.abort().catch(() => {});
       }
-      return route.continue();
     });
     page.on("dialog", (dialog) => {
       visitor.notes.push(`A browser message appeared: "${dialog.message().slice(0, 160)}"`);
       void dialog.accept().catch(() => {});
     });
-    context.on("page", async (extra) => {
+    context.on("page", (extra) => {
       if (extra === page) return;
-      await extra.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => {});
-      const url = extra.url();
-      await extra.close().catch(() => {});
-      if (/^https?:/.test(url) && sameSite(visitor.home, new URL(url))) await page.goto(url).catch(() => {});
-      else visitor.notes.push("A new tab opened with another website. You closed it.");
+      visitor.notes.push("A new tab opened. You closed it.");
+      void extra.close().catch(() => {});
     });
     if (who.line === "slow") {
       const wire = await context.newCDPSession(page);
@@ -142,9 +168,8 @@ export class Visitor {
     const started = Date.now();
     const response = await this.page.goto(this.home.href, { waitUntil: "domcontentloaded", timeout: 45_000 });
     if (!response || response.status() >= 500) throw new Error(`The site answered with an error (${response?.status() ?? "none"})`);
-    this.home = new URL(this.page.url());
-    if (!/^https?:$/.test(this.home.protocol)) throw new Error("The site did not open");
-    this.inside = true;
+    if (!sameSite(this.home, new URL(this.page.url()))) throw new Error("The address redirected to another site");
+    this.firstHistoryEntry = await this.page.evaluate(historyIndex);
     await this.settle();
     this.lateness(started);
   }
@@ -175,6 +200,7 @@ export class Visitor {
 
   async act(kind: string, thing: Thing | undefined, text: string) {
     const page = this.page, started = Date.now();
+    if (!this.maySubmit && thing?.submits && ["type", "click"].includes(kind)) return;
     const target = thing ? page.locator(`[data-fhu="${thing.ref}"]`) : undefined;
     const middle = thing ? [thing.box.x + thing.box.w / 2, thing.box.y + thing.box.h / 2] as const : undefined;
     const press = async () => {
@@ -193,7 +219,7 @@ export class Visitor {
         if (/^(date|time|month|week|color|range|datetime-local) /.test(thing!.kind)) await target!.fill(text).catch(() => { this.notes.push(`The field did not accept "${text}".`); });
         else {
           await page.keyboard.press("ControlOrMeta+A");
-          await page.keyboard.type(text, { delay: 8 });
+          await page.keyboard.type(this.maySubmit ? text : text.replace(/[\r\n]/g, " "), { delay: 8 });
         }
       }
     }
@@ -204,7 +230,11 @@ export class Visitor {
         (box.scrollHeight > innerHeight + 8 ? box : tall[0] ?? box).scrollBy({ top: way * innerHeight * 0.75, behavior: "instant" });
       }, kind === "scroll_down" ? 1 : -1);
     }
-    if (kind === "back") await page.goBack({ timeout: 10_000 }).catch(() => {});
+    if (kind === "back") {
+      const index = await page.evaluate(historyIndex);
+      if (index > this.firstHistoryEntry) await page.goBack({ timeout: 10_000 }).catch(() => {});
+      else this.notes.push("This is the first page of your visit.");
+    }
     if (kind === "wait") await page.waitForTimeout(3000);
     await this.settle();
     if (["click", "back"].includes(kind)) this.lateness(started);

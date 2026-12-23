@@ -47,7 +47,7 @@ test("a button in a post form is held back", async () => {
   await v.leave();
 });
 
-test.fails("a keyboard visitor pressing a text field does not send the form", async () => {
+test("a keyboard visitor pressing a text field does not send the form", async () => {
   const v = await open("/post-form", keyboard);
   const field = await find(v, "Name");
   await v.act("type", field, "Amina");
@@ -56,14 +56,14 @@ test.fails("a keyboard visitor pressing a text field does not send the form", as
   await v.leave();
 });
 
-test.fails("a new line typed into a field does not send the form", async () => {
+test("a new line typed into a field does not send the form", async () => {
   const v = await open("/post-form");
   await v.act("type", await find(v, "Name"), "Amina\n");
   expect(posts).toEqual([]);
   await v.leave();
 });
 
-test.fails("an image button in a post form is held back", async () => {
+test("an image button in a post form is held back", async () => {
   const v = await open("/image-form");
   const buy = (await v.look()).things.find((t) => t.kind.startsWith("image"));
   expect(buy).toBeDefined();
@@ -71,19 +71,19 @@ test.fails("an image button in a post form is held back", async () => {
   await v.leave();
 });
 
-test.fails("a form that sends a card number with get is held back", async () => {
+test("a form that sends a card number with get is held back", async () => {
   const v = await open("/get-form");
   expect((await find(v, "Pay now"))?.submits).toBe(true);
   await v.leave();
 });
 
-test.fails("a button outside any form that posts is held back", async () => {
+test("a button outside any form that posts is held back", async () => {
   const v = await open("/script-button");
   expect((await find(v, "Place order"))?.submits).toBe(true);
   await v.leave();
 });
 
-test.fails("the live shop's Place order button is held back", async () => {
+test("the live shop's Place order button is held back", async () => {
   const { serve } = await import("../fixtures/serve");
   const shopPort = port + 1;
   process.env.PRACTICE_HOSTS = `127.0.0.1:${port},127.0.0.1:${shopPort}`;
@@ -93,5 +93,26 @@ test.fails("the live shop's Place order button is held back", async () => {
   const view = await v.look();
   shop.close();
   expect(view.things.find((t) => t.text === "Place order")?.submits).toBe(true);
+  await v.leave();
+});
+
+test("script writes and native form sends are blocked even without a labelled button", async () => {
+  const v = await open("/get-form");
+  await v.page.evaluate(async () => {
+    document.forms[0].submit();
+    document.forms[0].requestSubmit();
+    await fetch("/order", { method: "POST" }).catch(() => {});
+  });
+  await v.act("wait", undefined, "");
+  expect(posts).toEqual([]);
+  expect(gets).toEqual([]);
+  await v.leave();
+});
+
+test("explicit permission allows sending", async () => {
+  const v = await Visitor.enter(browser, new URL(base + "/post-form"), laptop, true);
+  await v.open();
+  await v.act("click", await find(v, "Place order"), "");
+  expect(posts).toEqual(["/order"]);
   await v.leave();
 });
