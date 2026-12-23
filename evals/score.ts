@@ -62,6 +62,7 @@ for (const { id } of [broken, clean]) {
     console.log(`  #${i.rank} [${i.visitors} hit, ${i.stopped} stopped] ${i.title} (${i.page})`);
   if (id === broken.id && issues.length) {
     const { answer } = await ask(
+      async () => process.env.OPENAI_API_KEY ?? "",
       "gpt-6.2-sol",
       Match,
       "Match each reported problem to the planted problems it describes. Match only when it is clearly the same problem. Use an empty list when none fits.",

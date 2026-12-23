@@ -8,7 +8,6 @@ function dispatch(job: NonNullable<Awaited<ReturnType<typeof claim>>>) {
     const child = fork(new URL("./visitor.ts", import.meta.url), { execArgv: ["--import", "tsx"] });
     children.add(child);
     child.on("error", () => console.error("Could not start a visitor"));
-    children.add(child);
     child.once("close", (code) => {
       children.delete(child);
       if (open && code !== 0) console.error("Visitor exited early. Its lease will expire.");
@@ -35,13 +34,13 @@ while (open) {
       const job = await claim();
       if (!job || !open) break;
       const task: Promise<void> = dispatch(job)
-        .catch((error) => console.error(error))
+        .catch(() => console.error("Visitor dispatch failed."))
         .finally(() => active.delete(task));
       active.add(task);
     }
     if (open) await wrapUp();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    console.error("Could not process the queue.");
   }
   await Promise.race([new Promise((done) => setTimeout(done, 1000)), ...active]);
 }

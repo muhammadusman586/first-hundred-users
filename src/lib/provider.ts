@@ -52,3 +52,17 @@ export async function requestWithKey<T>(
     throw providerError(error);
   }
 }
+
+export type KeySource = () => Promise<string>;
+
+export async function generate<T>(load: KeySource, send: (client: OpenAI) => Promise<T>) {
+  for (let n = 0; ; n++) {
+    const key = await load();
+    try {
+      return await requestWithKey(key, send);
+    } catch (error) {
+      if (!(error instanceof KeyError) || error.reason !== "limited" || n >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** n));
+    }
+  }
+}

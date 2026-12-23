@@ -2,6 +2,14 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { claim, walk, wrapUp } from "@/worker/crowd";
+import { startRun } from "@/lib/runs";
+import { snapshot } from "@/lib/views";
+import { POST as start } from "@/app/api/runs/route";
+import { POST as again } from "@/app/api/runs/[id]/again/route";
+import { GET as live } from "@/app/api/runs/[id]/live/route";
+import { launch } from "@/lib/browser";
+import { generate } from "@/lib/provider";
 import { DELETE, PUT } from "@/app/api/key/route";
 import { db, rows } from "@/lib/db";
 import { keyStatus, readKey, saveKey, removeKey } from "@/lib/keys";
@@ -13,7 +21,19 @@ const port = Number(process.env.TEST_PORT ?? 3091) + 70;
 const base = `http://127.0.0.1:${port}`;
 let status = 200;
 let code = "";
+const sent: string[] = [];
 const server = createServer((request, response) => {
+  if (request.url === "/v1/responses") sent.push(request.headers.authorization ?? "");
+  if (request.url === "/v1/models" && status === 200) {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ object: "list", data: [] }));
+    return;
+  }
+  if (request.url === "/") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end("<h1>Hello</h1>");
+    return;
+  }
   response.writeHead(status, { "content-type": "application/json" });
   response.end(
     JSON.stringify(
@@ -31,12 +51,15 @@ const put = (input: string) =>
   );
 
 beforeAll(async () => {
+  vi.stubEnv("PRACTICE_HOSTS", "127.0.0.1:" + port);
   vi.stubEnv("KEY_SECRET", randomBytes(32).toString("hex"));
   vi.stubEnv("OPENAI_BASE_URL", base + "/v1");
   server.listen(port, "127.0.0.1");
   await once(server, "listening");
 });
 beforeEach(async () => {
+  sent.length = 0;
+  await db().query("delete from runs");
   status = 200;
   code = "";
   await db().query("delete from api_keys where owner_id = $1", [owner]);
@@ -116,3 +139,101 @@ test.each([
     expect(await readKey(owner)).toBe(key);
   },
 );
+
+const visit = { url: base, goal: "Read the welcome", crowd: 5, maySubmit: false };
+
+test("starting and repeating need a saved key", async () => {
+  const request = new Request("http://localhost/api/runs", {
+    method: "POST",
+    body: JSON.stringify({ ...visit, allowed: true }),
+  });
+  expect((await start(request)).status).toBe(409);
+  const run = await startRun(owner, visit);
+  await db().query("update runs set status = 'done' where id = $1", [run.id]);
+  expect((await again(request, { params: Promise.resolve({ id: run.id }) })).status).toBe(409);
+});
+
+test("parallel owners send independent keys, stop on no credit and never expose the provider error", async () => {
+  const second = "another";
+  const browser = await launch();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const controller = new AbortController();
+  try {
+    await Promise.all([saveKey(owner, key), saveKey(second, key + "other")]);
+    const a = await startRun(owner, { ...visit, crowd: 1 });
+    const b = await startRun(second, { ...visit, crowd: 1 });
+    const jobs = [(await claim())!, (await claim())!];
+    expect(JSON.stringify(jobs)).not.toContain(key);
+    const updates = await live(new Request("http://localhost", { signal: controller.signal }), {
+      params: Promise.resolve({ id: a.id }),
+    });
+    status = 429;
+    code = "insufficient_quota";
+    await Promise.all(jobs.map((job) => walk(browser, job)));
+    expect(sent.sort()).toEqual(["Bearer " + key, "Bearer " + key + "other"].sort());
+    expect(await claim()).toBeUndefined();
+    for (const [who, id] of [
+      [owner, a.id],
+      [second, b.id],
+    ]) {
+      const data = await snapshot(who, id);
+      expect(data?.run).toMatchObject({
+        status: "stopped",
+        problem: expect.stringContaining("credit"),
+      });
+      expect(JSON.stringify(data)).not.toContain(key);
+    }
+    controller.abort();
+    expect(await updates.text()).not.toContain(key);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(key);
+  } finally {
+    controller.abort();
+    log.mockRestore();
+    await browser.close();
+    await removeKey(second);
+  }
+});
+
+test("removal stops only that account, including work in flight and grouping", async () => {
+  await saveKey(owner, key);
+  const run = await startRun(owner, visit);
+  await claim();
+  const grouping = await startRun(owner, visit);
+  await db().query("update runs set status = 'reading' where id = $1", [grouping.id]);
+  const other = await startRun("another", visit);
+  await removeKey(owner);
+  expect((await snapshot(owner, run.id))?.seats.every((s) => s.status === "stopped")).toBe(true);
+  expect((await snapshot(owner, grouping.id))?.run.status).toBe("stopped");
+  expect((await snapshot("another", other.id))?.run.status).toBe("visiting");
+});
+
+test.each([true, false])(
+  "grouping fails once on an invalid or missing key, saved=%s",
+  async (saved) => {
+    if (saved) await saveKey(owner, key);
+    const run = await startRun(owner, visit);
+    await db().query("update visits set status = 'left' where run_id = $1", [run.id]);
+    await db().query(
+      `insert into steps (visit_id,n,page,title,thought,patience,action,snag)
+    select id, 1, '/', 'Home', 'Oops', 1, 'leave', 'Lost' from visits where run_id = $1`,
+      [run.id],
+    );
+    status = 401;
+    await wrapUp();
+    await wrapUp();
+    expect(sent.length).toBe(saved ? 1 : 0);
+    const data = await snapshot(owner, run.id);
+    expect(data?.run.status).toBe("stopped");
+    expect(data?.run.problem).toContain("Settings");
+    expect(JSON.stringify(data)).not.toContain(key);
+  },
+);
+
+test("short rate limits retry twice at most", async () => {
+  status = 429;
+  const load = vi.fn(async () => key);
+  await expect(generate(load, (client) => client.models.list())).rejects.toMatchObject({
+    reason: "limited",
+  });
+  expect(load).toHaveBeenCalledTimes(3);
+});

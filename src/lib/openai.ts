@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { generate, type KeySource } from "./provider";
 import type { ResponseInputContent } from "openai/resources/responses/responses";
 import { z } from "zod";
 
@@ -10,9 +10,6 @@ const price = {
 
 export type Model = keyof typeof price;
 
-let client: OpenAI | undefined;
-const openai = () => (client ??= new OpenAI({ timeout: 60_000, maxRetries: 3 }));
-
 export const picture = (jpeg: Buffer): ResponseInputContent => ({
   type: "input_image",
   detail: "high",
@@ -22,6 +19,7 @@ export const picture = (jpeg: Buffer): ResponseInputContent => ({
 export const words = (text: string): ResponseInputContent => ({ type: "input_text", text });
 
 export async function ask<T extends z.ZodType>(
+  load: KeySource,
   model: Model,
   schema: T,
   rules: string,
@@ -43,22 +41,24 @@ export async function ask<T extends z.ZodType>(
         ? undefined
         : Math.min(8192, Math.floor(((budget - cost) * 1e6 - bytes * fresh) / out));
     if (max !== undefined && max < 256) throw new Error("Grouping limit");
-    const response = await openai().responses.create({
-      model,
-      max_output_tokens: max,
-      reasoning: { effort },
-      store: false,
-      instructions: rules,
-      input: [{ role: "user", content }],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "answer",
-          strict: true,
-          schema: z.toJSONSchema(schema) as Record<string, unknown>,
+    const response = await generate(load, (client) =>
+      client.responses.create({
+        model,
+        max_output_tokens: max,
+        reasoning: { effort },
+        store: false,
+        instructions: rules,
+        input: [{ role: "user", content }],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "answer",
+            strict: true,
+            schema: z.toJSONSchema(schema) as Record<string, unknown>,
+          },
         },
-      },
-    });
+      }),
+    );
     const usage = response.usage;
     if (usage) {
       const reused = usage.input_tokens_details?.cached_tokens ?? 0;
@@ -70,7 +70,7 @@ export async function ask<T extends z.ZodType>(
     try {
       return { answer: schema.parse(JSON.parse(response.output_text)), cost };
     } catch (error) {
-      if (attempt) throw error;
+      if (attempt) throw new Error("Unreadable model response");
     }
   }
 }

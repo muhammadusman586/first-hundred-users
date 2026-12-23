@@ -1,3 +1,4 @@
+import { seedKey } from "./key-fixture";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { POST } from "@/app/api/runs/[id]/retry/route";
 import { firstDifference, options, without } from "@/lib/limits";
@@ -10,6 +11,7 @@ import { snapshot } from "@/lib/views";
 
 beforeEach(async () => {
   await db().query("delete from runs");
+  await seedKey();
 });
 afterAll(() => db().end());
 
@@ -82,6 +84,9 @@ test("retries require matching evidence, preserve narrower budgets and survive s
   expect((await retry(3, "line")).status).toBe(409);
   expect((await retry(3, "hands", { maySubmit: true })).status).toBe(400);
   await db().query("update runs set budget=0.5, may_submit=true where id=$1", [run.id]);
+  await db().query("delete from api_keys where owner_id = $1", ["user_test"]);
+  expect((await retry(2, "sight")).status).toBe(409);
+  await seedKey();
   const response = await retry(2, "sight");
   expect(response.status).toBe(201);
   const { id } = await response.json();

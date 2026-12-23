@@ -1,3 +1,4 @@
+import { seedKey } from "./key-fixture";
 import { isValidElement } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
@@ -61,6 +62,7 @@ type Fixture = Awaited<ReturnType<typeof seed>>;
 let a: Fixture, b: Fixture;
 beforeAll(async () => {
   await db().query("delete from runs");
+  await Promise.all(users.map(seedKey));
   [a, b] = await Promise.all(users.map(seed));
 });
 afterAll(async () => {
