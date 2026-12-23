@@ -73,12 +73,12 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
       await fetch(app + "/api/key", { method: "DELETE" });
       await page.goto(app + "/app");
       await guide.waitFor();
-      const skip = page.getByRole("link", { name: "Skip to content" });
-      await skip.focus();
-      expect((await skip.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       expect(await guide.getByRole("listitem").count()).toBe(3);
       for (const theme of ["Light", "Dark"]) {
         await page.getByRole("button", { name: theme, exact: true }).click();
+        const skip = page.getByRole("link", { name: "Skip to content" });
+        await skip.focus();
+        expect((await skip.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       }
       const link = guide.getByRole("link", { name: "Open Settings" });
@@ -443,3 +443,48 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
   },
   120000,
 );
+
+for (const theme of ["Light", "Dark"]) {
+  test.skipIf(!up)(
+    `Settings and Back keep a phone draft in one tab in ${theme} mode`,
+    async () => {
+      const context = await make(390);
+      const page = await context.newPage();
+      try {
+        await page.goto(app + "/app/new");
+        await page.getByRole("button", { name: theme, exact: true }).click();
+        await page.fill("input[name=url]", shop);
+        await page.fill("textarea[name=goal]", goal);
+        await page.locator('label:has(input[value="10"])').click();
+        await page.check("input[name=maySubmit]");
+        await page.check("input[name=allowed]");
+        await page.getByRole("button", { name: "Open menu" }).click();
+        await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
+        await page.waitForURL(app + "/app/settings");
+        await page.goBack();
+        await page.waitForURL(app + "/app/new");
+        expect(await page.locator("input[name=url]").inputValue()).toBe(shop);
+        expect(await page.locator("textarea[name=goal]").inputValue()).toBe(goal);
+        expect(await page.locator("input[name=crowd]:checked").inputValue()).toBe("10");
+        expect(await page.locator("input[name=maySubmit]").isChecked()).toBe(true);
+        expect(await page.locator("input[name=allowed]").isChecked()).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+        const other = await context.newPage();
+        await other.goto(app + "/app/new");
+        expect(await other.locator("input[name=url]").inputValue()).toBe("");
+        await page.reload();
+        expect(await page.locator("textarea[name=goal]").inputValue()).toBe(goal);
+        await sendButton(page).click();
+        await page.waitForURL(app + "/run/*");
+        const id = page.url().split("/").pop();
+        await fetch(app + "/api/runs/" + id + "/stop", { method: "POST" });
+        await fetch(app + "/api/runs/" + id, { method: "DELETE" });
+        await page.goto(app + "/app/new");
+        expect(await page.locator("input[name=url]").inputValue()).toBe("");
+      } finally {
+        await context.close();
+      }
+    },
+    60000,
+  );
+}
