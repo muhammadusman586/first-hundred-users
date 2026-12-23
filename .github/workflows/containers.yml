@@ -10,7 +10,7 @@ on:
       - src/lib/browser.ts
       - src/lib/gate.ts
       - src/lib/sandbox.ts
-      - src/worker/sandbox.ts
+      - src/worker/**
       - .github/workflows/containers.yml
 
 permissions:
