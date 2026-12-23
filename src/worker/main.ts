@@ -1,6 +1,7 @@
 import { fork, type ChildProcess } from "node:child_process";
 import "./sandbox";
 import { claim, wrapUp } from "./crowd";
+import { expireShots } from "./expire";
 
 const children = new Set<ChildProcess>();
 
@@ -26,6 +27,10 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
     for (const child of children) if (child.connected) child.disconnect();
     setTimeout(() => process.exit(0), 8000).unref();
   });
+
+const tidy = () => expireShots().catch((error) => console.error(error));
+void tidy();
+setInterval(tidy, 3_600_000).unref();
 
 const active = new Set<Promise<void>>();
 console.log(`The crowd is ready, ${atOnce} at a time`);

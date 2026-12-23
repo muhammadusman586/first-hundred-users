@@ -1,5 +1,6 @@
-import { Maximize2 } from "lucide-react";
+import { ImageOff, Maximize2 } from "lucide-react";
 import type { Box, Persona } from "@/lib/types";
+import { shotDays } from "@/lib/policy";
 import { pageName } from "./words";
 
 const shape = { laptop: "1280/720", phone: "390/760", "small phone": "340/600" };
@@ -12,6 +13,7 @@ export function Screen({
   alt,
   box,
   mark,
+  gone,
   className = "",
 }: {
   visit: string;
@@ -21,6 +23,7 @@ export function Screen({
   alt: string;
   box?: Box | null;
   mark?: string;
+  gone?: boolean;
   className?: string;
 }) {
   const src = `/api/shots/${visit}/${n}`;
@@ -28,22 +31,31 @@ export function Screen({
     <figure
       className={`mx-auto w-full overflow-hidden rounded-lg border border-line bg-card ${device === "laptop" ? "" : "max-w-72"} ${className}`}
     >
-      <figcaption className="flex items-center justify-between gap-3 border-b border-line bg-tint pl-3">
+      <figcaption className="flex min-h-9 items-center justify-between gap-3 border-b border-line bg-tint pl-3">
         <span className="truncate font-mono text-xs text-muted">{pageName(page)}</span>
-        <a
-          href={src}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Open this screenshot full size"
-          title="Full size"
-          className="grid size-9 shrink-0 place-items-center text-muted hover:text-ink focus-visible:-outline-offset-2 max-sm:size-11"
-        >
-          <Maximize2 size={14} strokeWidth={1.75} />
-        </a>
+        {!gone && (
+          <a
+            href={src}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open this screenshot full size"
+            title="Full size"
+            className="grid size-9 shrink-0 place-items-center text-muted hover:text-ink focus-visible:-outline-offset-2 max-sm:size-11"
+          >
+            <Maximize2 size={14} strokeWidth={1.75} />
+          </a>
+        )}
       </figcaption>
       <div className="relative overflow-hidden bg-tint" style={{ aspectRatio: shape[device] }}>
-        <img src={src} alt={alt} className="size-full" />
-        {box && (
+        {gone ? (
+          <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 p-4 text-center text-sm text-muted">
+            <ImageOff size={20} strokeWidth={1.75} aria-hidden />
+            <p>Screenshot deleted after {shotDays} days. The written results are still here.</p>
+          </div>
+        ) : (
+          <img src={src} alt={alt} className="size-full" />
+        )}
+        {box && !gone && (
           <span
             aria-hidden
             className="absolute rounded-sm outline-3 outline-brand transition-all duration-200"

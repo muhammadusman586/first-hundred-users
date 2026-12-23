@@ -42,8 +42,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       select r.* from runs r join visits v on v.run_id = r.id join issues i on i.run_id = r.id
       where r.id = $1 and r.owner_id = $7 and v.id = $2 and i.id = $3 and r.status = 'done' for share
     ), next_run as (
-      insert into runs (url,goal,crowd,may_submit,budget,source_visit,source_issue,changed_limit,owner_id)
-      select url,goal,1,may_submit,least(budget,$4),$2,$3,$5,owner_id from source returning id
+      insert into runs (url,goal,crowd,may_submit,budget,source_visit,source_issue,changed_limit,owner_id,shots_expire)
+      select url,goal,1,may_submit,least(budget,$4),$2,$3,$5,owner_id,true from source returning id
     )
     insert into visits (run_id,seat,persona) select id,1,$6::jsonb from next_run returning run_id as id`,
     [

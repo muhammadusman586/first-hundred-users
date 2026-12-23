@@ -43,6 +43,7 @@ export type Visit = {
   attempts: number;
   ending: string | null;
   last_page: string | null;
+  shots_gone?: boolean;
 };
 
 export type Step = {

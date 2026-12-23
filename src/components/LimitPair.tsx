@@ -197,6 +197,7 @@ export function LimitPair({
                   page={screen.page}
                   device={person.persona.device}
                   box={screen.box}
+                  gone={person.shots_gone}
                   alt={`${labels[i]}, step ${screen.n}`}
                 />
               )}
@@ -226,6 +227,7 @@ export function LimitPair({
               page={evidence.page}
               device={original.persona.device}
               box={evidence.box}
+              gone={original.shots_gone}
               alt="Original problem"
             />
           </div>
