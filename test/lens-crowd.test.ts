@@ -7,7 +7,7 @@ import { serve } from "../fixtures/serve";
 import { DELETE } from "@/app/api/runs/[id]/route";
 import { POST as stopRun } from "@/app/api/runs/[id]/stop/route";
 import { POST as createRun } from "@/app/api/runs/route";
-import { launch } from "@/lib/browser";
+import { inside, launch } from "@/lib/browser";
 import { db, rows } from "@/lib/db";
 import { listen } from "@/lib/listen";
 import { startRun } from "@/lib/runs";
@@ -70,7 +70,7 @@ beforeEach(async () => {
 test("a visit can be stopped and then deleted, and its screenshots go with it", async () => {
   const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
-  const walking = walk(browser, job);
+  const walking = walk(inside(browser), job);
   await until(
     async () => (await rows("select 1 from steps where visit_id = $1", [job.id])).length > 0,
   );
@@ -88,7 +88,7 @@ test("deleting a stopped visit while a visitor is mid-step leaves no screenshots
   fake.delay = 1500;
   const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
-  const walking = walk(browser, job);
+  const walking = walk(inside(browser), job);
   await until(async () => fake.calls >= 2);
   await stopRun(ask(`/api/runs/${run.id}/stop`, "POST"), context(run.id));
   await wrapUp();
@@ -103,7 +103,7 @@ test("a visitor sent home records nothing more", async () => {
   fake.delay = 1200;
   const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
-  const walking = walk(browser, job);
+  const walking = walk(inside(browser), job);
   await until(async () => fake.calls >= 2);
   await stopRun(ask(`/api/runs/${run.id}/stop`, "POST"), context(run.id));
   const [{ count }] = await rows<{ count: number }>(
@@ -130,7 +130,7 @@ test("money spent on an answer that could not be read is still counted", async (
   fake.tokens = { input: 100000, output: 1000 };
   const run = await startRun("user_test", { url, goal, crowd: 5, maySubmit: true });
   const job = (await claim())!;
-  await walk(browser, job);
+  await walk(inside(browser), job);
   const [after] = await rows<{ cost: number }>("select cost from runs where id = $1", [run.id]);
   expect(after.cost).toBeGreaterThan(0);
 });
@@ -140,7 +140,7 @@ test("the spending limit stops new visitors and the overshoot is at most one ans
   const each = 10000 * 1e-6 + 100 * 5e-6;
   const run = await startRun("user_test", { url, goal, crowd: 25, maySubmit: true, budget: 0.05 });
   const lane = async () => {
-    for (let job = await claim(); job; job = await claim()) await walk(browser, job);
+    for (let job = await claim(); job; job = await claim()) await walk(inside(browser), job);
   };
   await Promise.all(Array.from({ length: 6 }, lane));
   await wrapUp();
@@ -259,7 +259,7 @@ test("an expired visitor cannot record a step or revive its lease", async () => 
   await db().query("update visits set lease_until = now() - interval '1 second' where id = $1", [
     job.id,
   ]);
-  await walk(browser, job);
+  await walk(inside(browser), job);
   expect(await rows("select 1 from steps where visit_id = $1", [job.id])).toEqual([]);
   expect(await claim()).toMatchObject({ id: job.id, run_id: run.id, attempts: 2 });
 });

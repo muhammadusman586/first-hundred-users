@@ -41,23 +41,26 @@ export async function ask<T extends z.ZodType>(
         ? undefined
         : Math.min(8192, Math.floor(((budget - cost) * 1e6 - bytes * fresh) / out));
     if (max !== undefined && max < 256) throw new Error("Grouping limit");
-    const response = await generate(load, (client) =>
-      client.responses.create({
-        model,
-        max_output_tokens: max,
-        reasoning: { effort },
-        store: false,
-        instructions: rules,
-        input: [{ role: "user", content }],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "answer",
-            strict: true,
-            schema: z.toJSONSchema(schema) as Record<string, unknown>,
+    const response = await generate(load, (client, signal) =>
+      client.responses.create(
+        {
+          model,
+          max_output_tokens: max,
+          reasoning: { effort },
+          store: false,
+          instructions: rules,
+          input: [{ role: "user", content }],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "answer",
+              strict: true,
+              schema: z.toJSONSchema(schema) as Record<string, unknown>,
+            },
           },
         },
-      }),
+        { signal },
+      ),
     );
     const usage = response.usage;
     if (usage) {

@@ -1,6 +1,6 @@
 import { KeyError, VisitEnded } from "../lib/provider";
 import { readKey, stopForKey } from "../lib/keys";
-import type { Browser } from "playwright";
+import type { Enter } from "../lib/browser";
 import { db, rows, tell } from "../lib/db";
 import { findIssues } from "../lib/findings";
 import { isPublic, readUrl } from "../lib/guard";
@@ -14,7 +14,9 @@ type OwnedRun = Run & { owner_id: string; grouping_attempts: number };
 const attempts = 3;
 const LEASE = "90 seconds";
 
-export async function claim(): Promise<(Visit & { run: OwnedRun }) | undefined> {
+export type Job = Visit & { run: OwnedRun };
+
+export async function claim(): Promise<Job | undefined> {
   const [found] = await rows<Visit>(`
     update visits set status = 'visiting', attempts = attempts + 1, lease_until = now() + interval '${LEASE}', started_at = now()
     where id = (
@@ -30,7 +32,7 @@ export async function claim(): Promise<(Visit & { run: OwnedRun }) | undefined> 
   return { ...found, run };
 }
 
-export async function walk(browser: Browser, job: Visit & { run: OwnedRun }) {
+export async function walk(enter: Enter, job: Job, signal?: AbortSignal) {
   const { run } = job;
   const mine = [job.id, job.attempts];
   const goOn = async () =>
@@ -57,8 +59,8 @@ export async function walk(browser: Browser, job: Visit & { run: OwnedRun }) {
     const home = readUrl(run.url);
     if (!(await isPublic(home))) throw new Error("That address is not on the public internet");
     const result = await visit(
-      { read: () => readKey(run.owner_id), active: goOn },
-      browser,
+      { read: () => readKey(run.owner_id), active: goOn, signal },
+      enter,
       home,
       run.goal,
       job.persona,

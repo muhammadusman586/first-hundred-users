@@ -1,7 +1,9 @@
-import { launch } from "../lib/browser";
+import { openRoom } from "./room";
 
+const room = openRoom();
 try {
-  await (await launch()).close();
+  await room.launch();
+  await room.close();
   console.log("Chromium's sandbox is on");
 } catch (error) {
   const reason = error instanceof Error ? error.message : String(error);

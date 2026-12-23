@@ -1,7 +1,6 @@
 import type { KeySource } from "./provider";
-import type { Browser } from "playwright";
 import { z } from "zod";
-import { Visitor, type Thing, type View } from "./browser";
+import type { Enter, Thing, View } from "./browser";
 import { successRule } from "./policy";
 import { ask, picture, words, type Model } from "./openai";
 import type { Persona, Step } from "./types";
@@ -119,14 +118,14 @@ export type Hooks = {
 
 export async function visit(
   load: KeySource,
-  browser: Browser,
+  enter: Enter,
   home: URL,
   goal: string,
   who: Persona,
   maySubmit: boolean,
   hooks: Hooks,
 ): Promise<Ending | null> {
-  const visitor = await Visitor.enter(browser, home, who, maySubmit);
+  const visitor = await enter(home, who, maySubmit);
   const done = async (view: View, story: string[]) => {
     const { answer } = await ask(
       load,

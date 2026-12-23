@@ -25,6 +25,14 @@ export type View = {
   below: boolean;
 };
 
+export type Guest = Pick<Visitor, "notes" | "open" | "look" | "act" | "takeNotes" | "leave">;
+export type Enter = (home: URL, who: Persona, maySubmit: boolean) => Promise<Guest>;
+
+export const inside =
+  (browser: Browser): Enter =>
+  (home, who, maySubmit) =>
+    Visitor.enter(browser, home, who, maySubmit);
+
 export async function launch() {
   const gate = await openGate();
   const browser = await chromium
@@ -440,7 +448,7 @@ export class Visitor {
   takeNotes() {
     return this.notes.splice(0);
   }
-  leave() {
-    return this.context.close().catch(() => {});
+  async leave() {
+    await this.context.close().catch(() => {});
   }
 }

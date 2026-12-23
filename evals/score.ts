@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { goal, planted } from "../fixtures/planted";
 import { serve } from "../fixtures/serve";
-import { launch } from "../src/lib/browser";
+import { inside, launch } from "../src/lib/browser";
 import { db, rows } from "../src/lib/db";
 import { ask, words } from "../src/lib/openai";
 import { getRun, startRun } from "../src/lib/runs";
@@ -28,7 +28,7 @@ const clean = await startRun("evaluation", {
 });
 
 const lane = async () => {
-  for (let job = await claim(); job; job = await claim()) await walk(browser, job);
+  for (let job = await claim(); job; job = await claim()) await walk(inside(browser), job);
 };
 
 await Promise.all(Array.from({ length: Number(process.env.CROWD_AT_ONCE ?? 6) }, lane));

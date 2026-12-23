@@ -1,30 +1,14 @@
-import { fork, type ChildProcess } from "node:child_process";
 import "./sandbox";
 import { claim, wrapUp } from "./crowd";
 import { expireShots } from "./expire";
-
-const children = new Set<ChildProcess>();
-
-function dispatch(job: NonNullable<Awaited<ReturnType<typeof claim>>>) {
-  return new Promise<void>((resolve) => {
-    const child = fork(new URL("./visitor.ts", import.meta.url), { execArgv: ["--import", "tsx"] });
-    children.add(child);
-    child.on("error", () => console.error("Could not start a visitor"));
-    child.once("close", (code) => {
-      children.delete(child);
-      if (open && code !== 0) console.error("Visitor exited early. Its lease will expire.");
-      resolve();
-    });
-    child.send(job);
-  });
-}
+import { closeRooms, host } from "./host";
 
 const atOnce = Math.max(1, Number(process.env.CROWD_AT_ONCE ?? 6));
 let open = true;
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => {
     open = false;
-    for (const child of children) if (child.connected) child.disconnect();
+    closeRooms();
     setTimeout(() => process.exit(0), 8000).unref();
   });
 
@@ -39,8 +23,8 @@ while (open) {
     while (open && active.size < atOnce) {
       const job = await claim();
       if (!job || !open) break;
-      const task: Promise<void> = dispatch(job)
-        .catch(() => console.error("Visitor dispatch failed."))
+      const task: Promise<void> = host(job)
+        .catch(() => console.error("A visitor could not finish."))
         .finally(() => active.delete(task));
       active.add(task);
     }
