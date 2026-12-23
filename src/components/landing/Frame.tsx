@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ThemeToggle } from "../ThemeToggle";
 import { button } from "../ui";
 import { Logo } from "./Logo";
+import { Reveal } from "./Reveal";
 
 export const pad = "px-4 sm:px-8";
 
@@ -27,7 +28,7 @@ export function LandingBar() {
 
 export function StartForm({ id }: { id: string }) {
   return (
-    <form action="/app/new" className="flex w-full max-w-lg items-center gap-1.5 rounded-xl border border-field bg-card p-1.5 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
+    <form action="/app/new" className="flex w-full max-w-lg items-center gap-1.5 rounded-xl border border-field bg-card p-1.5 shadow-card transition-colors duration-200 hover:border-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <label htmlFor={id} className="sr-only">Your website</label>
       <input id={id} name="url" required autoComplete="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="yourwebsite.com" className="h-11 min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted" />
       <button className={`${button.primary} min-h-11 shrink-0`}>Send visitors<ArrowRight size={16} strokeWidth={2} className="max-sm:hidden" /></button>
@@ -38,10 +39,10 @@ export function StartForm({ id }: { id: string }) {
 export function Section({ id, title, note, children }: { id: string; title: string; note: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="border-t border-dashed border-rail">
-      <div className={`${pad} pt-16 pb-10 sm:pt-24 sm:pb-12`}>
+      <Reveal className={`${pad} pt-16 pb-10 sm:pt-24 sm:pb-12`}>
         <h2 id={`${id}-title`} className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
         <p className="mt-4 max-w-2xl text-lg text-muted">{note}</p>
-      </div>
+      </Reveal>
       {children}
     </section>
   );

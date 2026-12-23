@@ -48,7 +48,7 @@ export function Walk() {
             const done = step >= w.steps;
             const left = at < 0 ? 0.02 : w.trail[at];
             return (
-              <li key={w.who.name} className="flex h-11 items-center sm:h-12">
+              <li key={w.who.name} className="group flex h-11 items-center transition-colors duration-200 hover:bg-tint sm:h-12">
                 <span className="w-44 shrink-0 truncate pl-5 text-left text-sm max-sm:hidden"><span className="font-medium">{w.who.name}</span><span className="ml-2 text-xs text-muted">{limitsOf(w.who)[0].label}</span></span>
                 <span className="relative h-full flex-1">
                   <span className={`absolute top-1/2 left-0 border-t-2 border-dashed transition-[width] duration-500 ease-linear ${done ? (w.reached ? "border-good" : "border-bad") : "border-faint"}`} style={{ width: `${left * 100}%` }} />
