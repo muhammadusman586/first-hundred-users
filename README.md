@@ -25,7 +25,7 @@ pnpm db:setup
 pnpm dev
 ```
 
-Add your key to `.env.local`, then open http://127.0.0.1:3050.
+Add your key to `.env.local`, then open http://127.0.0.1:3050/app to start a visit. The page at `/` explains the project and needs no database.
 
 To try it without a website of your own, run `pnpm practice-site` and send visitors to `http://127.0.0.1:3061`, a mango shop with ten planted problems.
 

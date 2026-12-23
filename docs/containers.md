@@ -13,7 +13,7 @@ POSTGRES_PASSWORD=letters and digits only
 docker compose up --build
 ```
 
-Open http://127.0.0.1:3050. The first build downloads Chromium and its system packages, so it takes several minutes.
+Open http://127.0.0.1:3050/app. The first build downloads Chromium and its system packages, so it takes several minutes.
 
 - **Port taken?** Add `WEB_PORT=3054` to `.env`.
 - **More visitors at once?** Add `CROWD_AT_ONCE=6`. The default here is 3.

@@ -13,8 +13,8 @@ export function TopBar() {
           <span className="truncate">First Hundred Users</span>
         </Link>
         <nav aria-label="Main" className="flex shrink-0 items-center gap-1">
-          <Link href="/" className={`${link} max-sm:hidden`}><Plus size={15} strokeWidth={1.75} />New visit</Link>
-          <Link href="/#past" aria-label="Past visits" className={link}><History size={16} strokeWidth={1.75} /><span className="max-sm:hidden">Past visits</span></Link>
+          <Link href="/app" className={`${link} max-sm:hidden`}><Plus size={15} strokeWidth={1.75} />New visit</Link>
+          <Link href="/app#past" aria-label="Past visits" className={link}><History size={16} strokeWidth={1.75} /><span className="max-sm:hidden">Past visits</span></Link>
           <span className="ml-1"><ThemeToggle /></span>
         </nav>
       </div>

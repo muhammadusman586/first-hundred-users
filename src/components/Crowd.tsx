@@ -52,7 +52,7 @@ export function Crowd({ first }: { first: Snapshot }) {
     return response?.ok;
   }
   const stop = () => ask("/stop", "POST", "Could not send them home. Try again.");
-  const remove = async () => { if (await ask("", "DELETE", "Could not delete this visit. Try again.")) { router.push("/"); router.refresh(); } };
+  const remove = async () => { if (await ask("", "DELETE", "Could not delete this visit. Try again.")) { router.push("/app"); router.refresh(); } };
 
   return (
     <>
