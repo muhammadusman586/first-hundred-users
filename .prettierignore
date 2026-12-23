@@ -1,0 +1,6 @@
+.next
+data
+next-env.d.ts
+pnpm-lock.yaml
+docker/seccomp.json
+*.md
