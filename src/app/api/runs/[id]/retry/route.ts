@@ -1,3 +1,4 @@
+import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
 import { rows } from "@/lib/db";
@@ -33,11 +34,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return problem("Choose an affected visitor with this limit.", 409);
   if (!(await isPublic(readUrl(data.run.url))))
     return problem("Visitors cannot reach this site.", 400);
+  if (!(await keyStatus(owner)))
+    return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
   const [next] = await rows<{ id: string }>(
     `
     with source as (
       select r.* from runs r join visits v on v.run_id = r.id join issues i on i.run_id = r.id
-      where r.id = $1 and r.owner_id=$7 and v.id = $2 and i.id = $3 and r.status = 'done' for share
+      where r.id = $1 and r.owner_id = $7 and v.id = $2 and i.id = $3 and r.status = 'done' for share
     ), next_run as (
       insert into runs (url,goal,crowd,may_submit,budget,source_visit,source_issue,changed_limit,owner_id)
       select url,goal,1,may_submit,least(budget,$4),$2,$3,$5,owner_id from source returning id

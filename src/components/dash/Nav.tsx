@@ -3,6 +3,7 @@ import {
   Footprints,
   LayoutDashboard,
   Menu,
+  Settings,
   Plus,
   TriangleAlert,
   Users,
@@ -17,7 +18,7 @@ import { Logo } from "../landing/Logo";
 export type Counts = { visits: number; problems: number };
 
 const row =
-  "group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=page]:bg-tint-strong aria-[current=page]:font-medium aria-[current=page]:text-ink max-lg:min-h-11";
+  "group flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=page]:bg-tint-strong aria-[current=page]:font-medium aria-[current=page]:text-ink max-lg:min-h-11";
 const heading = "px-2.5 pb-1.5 text-xs font-medium text-muted";
 
 function Item({
@@ -89,6 +90,14 @@ export function Links({ counts }: { counts?: Counts }) {
           />
         </ul>
       </div>
+      <ul className="border-t border-line pt-4">
+        <Item
+          href="/app/settings"
+          icon={Settings}
+          label="Settings"
+          current={path === "/app/settings"}
+        />
+      </ul>
     </nav>
   );
 }
@@ -137,6 +146,7 @@ export function PhoneMenu({ children }: { children: React.ReactNode }) {
 
 const names: Record<string, string> = {
   "/app": "Overview",
+  "/app/settings": "Settings",
   "/app/new": "New visit",
   "/app/visits": "Visits",
   "/app/problems": "Problems",

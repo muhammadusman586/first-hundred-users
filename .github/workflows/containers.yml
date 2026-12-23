@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 15
     env:
       POSTGRES_PASSWORD: unused
-      OPENAI_API_KEY: unused
+      KEY_SECRET: unused
     steps:
       - uses: actions/checkout@v7
       - run: docker compose build worker

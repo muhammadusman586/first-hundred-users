@@ -1,3 +1,4 @@
+import { seedKey } from "./key-fixture";
 import { existsSync } from "node:fs";
 import type { Server } from "node:http";
 import type { Browser } from "playwright";
@@ -63,6 +64,7 @@ beforeEach(async () => {
   fake.broken = false;
   fake.tokens = { input: 1000, output: 100 };
   await db().query("delete from runs");
+  await seedKey();
 });
 
 test("a visit can be stopped and then deleted, and its screenshots go with it", async () => {

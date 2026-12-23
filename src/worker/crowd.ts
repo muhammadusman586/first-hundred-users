@@ -1,3 +1,5 @@
+import { KeyError, VisitEnded } from "../lib/provider";
+import { readKey, stopForKey } from "../lib/keys";
 import type { Browser } from "playwright";
 import { db, rows, tell } from "../lib/db";
 import { findIssues } from "../lib/findings";
@@ -7,28 +9,37 @@ import { saveShot } from "../lib/shots";
 import type { Issue, Run, Step, Visit } from "../lib/types";
 import { visit } from "../lib/visit";
 
+type OwnedRun = Run & { owner_id: string; grouping_attempts: number };
+
 const attempts = 3;
 const LEASE = "90 seconds";
 
-export async function claim(): Promise<(Visit & { run: Run }) | undefined> {
+export async function claim(): Promise<(Visit & { run: OwnedRun }) | undefined> {
   const [found] = await rows<Visit>(`
     update visits set status = 'visiting', attempts = attempts + 1, lease_until = now() + interval '${LEASE}', started_at = now()
     where id = (
       select v.id from visits v join runs r on r.id = v.run_id
       where r.owner_id is not null and r.status = 'visiting' and r.cost < r.budget
-        and (v.status = 'waiting' or (v.status = 'visiting' and v.lease_until < now() and v.attempts < ${attempts}))
+        and ((v.status = 'waiting' and (v.lease_until is null or v.lease_until <= now())) or (v.status = 'visiting' and v.lease_until < now() and v.attempts < ${attempts}))
       order by r.created_at, v.seat limit 1 for update of v skip locked
     ) returning *`);
   if (!found) return;
   await db().query("delete from steps where visit_id = $1", [found.id]);
-  const [run] = await rows<Run>("select * from runs where id = $1", [found.run_id]);
+  const [run] = await rows<OwnedRun>("select * from runs where id = $1", [found.run_id]);
   await tell(run.id);
   return { ...found, run };
 }
 
-export async function walk(browser: Browser, job: Visit & { run: Run }) {
+export async function walk(browser: Browser, job: Visit & { run: OwnedRun }) {
   const { run } = job;
   const mine = [job.id, job.attempts];
+  const goOn = async () =>
+    (
+      await rows(
+        "select 1 from visits v join runs r on r.id = v.run_id where v.id = $1 and v.attempts = $2 and v.status = 'visiting' and v.lease_until > now() and r.status = 'visiting' and r.cost < r.budget",
+        mine,
+      )
+    ).length > 0;
   const end = (status: string, ending: string | null, page?: string) =>
     db().query(
       "update visits set status = $3, ending = $4, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
@@ -45,79 +56,83 @@ export async function walk(browser: Browser, job: Visit & { run: Run }) {
   try {
     const home = readUrl(run.url);
     if (!(await isPublic(home))) throw new Error("That address is not on the public internet");
-    const result = await visit(browser, home, run.goal, job.persona, run.may_submit, {
-      step: async (s, image) => {
-        const client = await db().connect();
-        try {
-          await client.query("begin");
-          const owned = await client.query(
-            "select 1 from visits where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now() for update",
-            mine,
-          );
-          if (!owned.rowCount) {
+    const result = await visit(
+      { read: () => readKey(run.owner_id), active: goOn },
+      browser,
+      home,
+      run.goal,
+      job.persona,
+      run.may_submit,
+      {
+        step: async (s, image) => {
+          const client = await db().connect();
+          try {
+            await client.query("begin");
+            const owned = await client.query(
+              "select 1 from visits where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now() for update",
+              mine,
+            );
+            if (!owned.rowCount) {
+              await client.query("rollback");
+              return false;
+            }
+            await saveShot(run.id, job.id, s.n, image);
+            await client.query(
+              "insert into steps (visit_id, n, page, title, thought, patience, action, target, box, snag, snag_kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+              [
+                job.id,
+                s.n,
+                s.page,
+                s.title,
+                s.thought,
+                s.patience,
+                s.action,
+                s.target,
+                s.box,
+                s.snag,
+                s.snag_kind,
+              ],
+            );
+            await client.query("update visits set last_page = $2 where id = $1", [job.id, s.page]);
+            await client.query("commit");
+          } catch (error) {
             await client.query("rollback");
-            return false;
+            throw error;
+          } finally {
+            client.release();
           }
-          await saveShot(run.id, job.id, s.n, image);
-          await client.query(
-            "insert into steps (visit_id, n, page, title, thought, patience, action, target, box, snag, snag_kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-            [
-              job.id,
-              s.n,
-              s.page,
-              s.title,
-              s.thought,
-              s.patience,
-              s.action,
-              s.target,
-              s.box,
-              s.snag,
-              s.snag_kind,
-            ],
+          await tell(run.id);
+          return true;
+        },
+        after: async (n, text) => {
+          await db().query(
+            "update steps s set result = $3 from visits v where s.visit_id = v.id and v.id = $1 and s.n = $2 and v.attempts = $4 and v.status = 'visiting' and v.lease_until > now()",
+            [job.id, n, text, job.attempts],
           );
-          await client.query("update visits set last_page = $2 where id = $1", [job.id, s.page]);
-          await client.query("commit");
-        } catch (error) {
-          await client.query("rollback");
-          throw error;
-        } finally {
-          client.release();
-        }
-        await tell(run.id);
-        return true;
+        },
+        spent: async (cost) => {
+          await db().query("update runs set cost = cost + $2 where id = $1", [run.id, cost]);
+        },
+        goOn,
       },
-      after: async (n, text) => {
-        await db().query(
-          "update steps s set result = $3 from visits v where s.visit_id = v.id and v.id = $1 and s.n = $2 and v.attempts = $4 and v.status = 'visiting' and v.lease_until > now()",
-          [job.id, n, text, job.attempts],
-        );
-      },
-      spent: async (cost) => {
-        await db().query("update runs set cost = cost + $2 where id = $1", [run.id, cost]);
-      },
-      goOn: async () =>
-        (
-          await rows(
-            "select 1 from visits v join runs r on r.id = v.run_id where v.id = $1 and v.attempts = $2 and v.status = 'visiting' and v.lease_until > now() and r.status = 'visiting' and r.cost < r.budget",
-            mine,
-          )
-        ).length > 0,
-    });
+    );
     if (result) await end(result.status, result.ending, result.page);
     else await end("stopped", null);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message.split("\n")[0].slice(0, 200) : "Unknown problem";
-    console.error(`Visitor ${job.seat} could not finish: ${message}`);
-    if (job.attempts < attempts)
+    if (error instanceof VisitEnded) return void (await end("stopped", null));
+    const failure = error instanceof KeyError ? error : null;
+    console.error(`Visitor ${job.seat} could not finish (${failure?.reason ?? "visit error"}).`);
+    if (failure?.stopsRun) return await stopForKey(run.owner_id, run.id, failure);
+    if (job.attempts < attempts && (!failure || failure.transient))
       await db().query(
-        "update visits set status = 'waiting', lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
-        mine,
+        "update visits set status = 'waiting', lease_until = now() + $3 * interval '1 millisecond' where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
+        [...mine, failure?.retryAfter ?? 0],
       );
     else
       await end(
         "failed",
-        "This visitor could not finish after three tries. Check that the site opens and try again.",
+        failure?.message ??
+          "This visitor could not finish after three tries. Check that the site opens and try again.",
       );
   } finally {
     clearInterval(beat);
@@ -132,14 +147,22 @@ export async function wrapUp() {
   await db().query(
     "update visits v set status = 'stopped', lease_until = null from runs r where r.id = v.run_id and r.owner_id is not null and v.status in ('waiting','visiting') and (r.status <> 'visiting' or r.cost >= r.budget)",
   );
-  const [run] = await rows<Run & { owner_id: string }>(`
-    update runs set status = 'reading', lease_until = now() + interval '3 minutes' where id = (
+  const [run] = await rows<OwnedRun>(`
+    update runs set status = 'reading', grouping_attempts = grouping_attempts + 1, lease_until = now() + interval '3 minutes' where id = (
       select r.id from runs r where r.owner_id is not null and (r.status = 'visiting' or (r.status = 'reading' and r.lease_until < now()))
         and not exists (select 1 from visits v where v.run_id = r.id and v.status in ('waiting', 'visiting'))
       limit 1 for update skip locked
     ) returning *`);
   if (!run) return;
   await tell(run.id);
+  const heartbeat = setInterval(() => {
+    db()
+      .query(
+        "update runs set lease_until = now() + interval '3 minutes' where id = $1 and status = 'reading' and grouping_attempts = $2 and lease_until > now()",
+        [run.id, run.grouping_attempts],
+      )
+      .catch(() => {});
+  }, 25000);
   try {
     const visits = await rows<Visit>("select * from visits where run_id = $1 order by seat", [
       run.id,
@@ -147,13 +170,21 @@ export async function wrapUp() {
     const full = run.cost >= run.budget ? limitNote(run.budget) : null;
     if (visits.every((v) => v.status === "stopped" && !v.last_page)) {
       await db().query(
-        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1",
+        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
         [run.id, full],
       );
       return void (await tell(run.id));
     }
-    if (visits.every((v) => ["failed", "stopped"].includes(v.status) && !v.last_page))
-      throw new Error(visits.find((v) => v.ending)?.ending ?? "No visitor could open the site");
+    if (visits.every((v) => ["failed", "stopped"].includes(v.status) && !v.last_page)) {
+      const problem =
+        visits.find((v) => v.status === "failed" && v.ending)?.ending ??
+        "No visitor could open the site.";
+      await db().query(
+        "update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
+        [run.id, problem],
+      );
+      return void (await tell(run.id));
+    }
     const steps = await rows<Step>(
       "select s.* from steps s join visits v on v.id = s.visit_id where v.run_id = $1 order by v.seat, s.n",
       [run.id],
@@ -166,12 +197,22 @@ export async function wrapUp() {
       : [];
     if (full && steps.some((step) => step.snag)) {
       await db().query(
-        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1",
+        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
         [run.id, full],
       );
       return void (await tell(run.id));
     }
     const issues = await findIssues(
+      {
+        read: () => readKey(run.owner_id),
+        active: async () =>
+          (
+            await rows(
+              "select 1 from runs where id = $1 and status = 'reading' and lease_until > now()",
+              [run.id],
+            )
+          ).length > 0,
+      },
       run.goal,
       visits,
       steps,
@@ -184,6 +225,14 @@ export async function wrapUp() {
     const client = await db().connect();
     try {
       await client.query("begin");
+      const active = await client.query(
+        "select id from runs where id = $1 and status = 'reading' for update",
+        [run.id],
+      );
+      if (!active.rowCount) {
+        await client.query("rollback");
+        return;
+      }
       await client.query("delete from issues where run_id = $1", [run.id]);
       for (const [i, x] of issues.entries())
         await client.query(
@@ -202,7 +251,7 @@ export async function wrapUp() {
           ],
         );
       await client.query(
-        "update runs set status = 'done', problem = $2, finished_at = now(), lease_until = null where id = $1",
+        "update runs set status = 'done', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
         [run.id, full],
       );
       await client.query("commit");
@@ -213,15 +262,30 @@ export async function wrapUp() {
       client.release();
     }
   } catch (error) {
+    if (error instanceof VisitEnded) return;
+    const failure = error instanceof KeyError ? error : null;
+    console.error(`Problem grouping failed (${failure?.reason ?? "review error"}).`);
+    if (failure?.stopsRun) return stopForKey(run.owner_id, run.id, failure);
+    if (failure?.transient && run.grouping_attempts < attempts) {
+      await db().query(
+        "update runs set lease_until = now() + $2 * interval '1 millisecond' where id = $1 and status = 'reading' and grouping_attempts = $3",
+        [run.id, failure.retryAfter ?? 5000, run.grouping_attempts],
+      );
+      return;
+    }
     await db().query(
-      "update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1",
+      "update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
       [
         run.id,
-        error instanceof Error && error.message === "Grouping limit"
-          ? "There was not enough AI budget left to group these notes."
-          : "Could not finish reviewing this visit. Check the visitor replays and try again.",
+        failure
+          ? failure.message
+          : error instanceof Error && error.message === "Grouping limit"
+            ? "There was not enough AI budget left to group these notes."
+            : "Could not finish reviewing this visit. Check the visitor replays and try again.",
       ],
     );
+  } finally {
+    clearInterval(heartbeat);
   }
   await tell(run.id);
 }
