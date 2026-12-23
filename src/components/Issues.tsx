@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Evidence, Issue } from "@/lib/types";
 import type { Seat } from "@/lib/views";
 import { Avatar } from "./Avatar";
+import { CopyReport } from "./CopyReport";
 import { Screen } from "./Screen";
 import { Tabs } from "./Tabs";
 import { button, Card, CardTitle, Chip, Meter } from "./ui";
@@ -102,6 +103,7 @@ function Detail({ hurt: { issue, proof, groups, only, later }, runId, crowd }: {
               <li key={seat.id}><button type="button" aria-pressed={i === at} aria-label={`${seat.persona.name}, ${doing[seat.status]}`} title={seat.persona.name} onClick={() => setAt(i)} className="grid size-11 place-items-center rounded-full transition-colors hover:bg-tint-strong aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-inset"><Avatar persona={seat.persona} status={seat.status} size={34} /></button></li>
             ))}
           </ul>
+          <CopyReport key={one.visit} run={runId} issue={issue.id} visit={one.visit} />
           <div className={`mt-3 grid gap-5 ${tall ? "sm:grid-cols-[16rem_1fr]" : ""}`}>
             <Screen box={one.box} visit={one.seat.id} n={one.n} device={one.seat.persona.device} page={issue.page} alt={`What ${one.seat.persona.name} saw when this happened`} />
             <div className={tall ? "grid content-start gap-6" : "grid gap-6 md:grid-cols-2"}>
