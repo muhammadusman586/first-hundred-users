@@ -32,7 +32,7 @@ export function ThemeToggle() {
   return (
     <div role="group" aria-label="Theme" className="flex rounded-lg border border-line bg-tint p-0.5">
       {themes.map(({ id, label, icon: Icon }) => (
-        <button key={id} type="button" title={label} aria-label={label} aria-pressed={theme === id} onClick={() => pick(id)} className="grid h-8 w-8 place-items-center rounded-md text-muted transition-colors hover:text-ink aria-pressed:bg-tint-strong aria-pressed:text-ink max-sm:h-10 max-sm:w-9">
+        <button key={id} type="button" title={label} aria-label={label} aria-pressed={theme === id} onClick={() => pick(id)} className="grid h-8 w-8 place-items-center rounded-md text-muted transition-[color,background-color,scale] duration-150 ease-out hover:text-ink active:scale-90 aria-pressed:bg-tint-strong aria-pressed:text-ink max-sm:h-10 max-sm:w-9">
           <Icon size={15} strokeWidth={1.75} />
         </button>
       ))}

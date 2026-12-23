@@ -112,7 +112,8 @@
   --shadow-card: var(--shadow);
   --radius-lg: 10px;
   --radius-xl: 14px;
-  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-rise: rise 0.35s cubic-bezier(0.23, 1, 0.32, 1) backwards;
   --animate-breathe: breathe 1.8s ease-in-out infinite;
   --animate-tabbing: tabbing 5s steps(1) infinite;
   --animate-loading: loading 6s cubic-bezier(0.3, 0.1, 0.4, 1) infinite;
@@ -125,6 +126,13 @@
 @keyframes loading { 0% { transform: scaleX(0); } 85%, 100% { transform: scaleX(1); } }
 
 @layer base {
+  .lucide-arrow-right, .lucide-arrow-up-right, .lucide-rotate-ccw, .lucide-plus { transition: translate 0.2s var(--ease-out), rotate 0.25s var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    :is(a, button:enabled):hover > .lucide-arrow-right { translate: 3px; }
+    :is(a, button:enabled):hover > .lucide-arrow-up-right { translate: 2px -2px; }
+    :is(a, button:enabled):hover > .lucide-rotate-ccw { rotate: -60deg; }
+    :is(a, button:enabled):hover > .lucide-plus { rotate: 90deg; }
+  }
   html { scroll-behavior: smooth; background: var(--bg); color: var(--ink); scroll-padding-top: 5rem; }
   body { min-height: 100dvh; font-family: var(--font-sans); font-size: 15px; -webkit-font-smoothing: antialiased; }
   button, select, summary { cursor: pointer; }
@@ -134,5 +142,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  *, ::before, ::after, ::backdrop, ::details-content { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

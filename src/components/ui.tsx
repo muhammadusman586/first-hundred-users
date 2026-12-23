@@ -7,10 +7,10 @@ const tones: Record<Tone, string> = { orange: "text-tone-orange", green: "text-t
 const moods: Record<Mood, string> = { good: "text-good", ok: "text-ok", bad: "text-bad", brand: "text-brand", plain: "text-ink-2" };
 const fills: Record<Mood, string> = { good: "bg-good", ok: "bg-ok", bad: "bg-bad", brand: "bg-brand", plain: "bg-ink-2" };
 
-const press = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors disabled:opacity-50 max-sm:min-h-11";
+const press = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-[0.97] disabled:scale-100 disabled:opacity-50 max-sm:min-h-11";
 export const button = {
   primary: `${press} bg-press text-press-ink hover:bg-press-hover`,
-  quiet: `${press} border border-line bg-card text-ink hover:bg-tint-strong`,
+  quiet: `${press} border border-line bg-card text-ink hover:border-rail hover:bg-tint-strong`,
 };
 
 export function PageHeader({ eyebrow, title, note, actions }: { eyebrow: React.ReactNode; title: React.ReactNode; note?: React.ReactNode; actions?: React.ReactNode }) {
