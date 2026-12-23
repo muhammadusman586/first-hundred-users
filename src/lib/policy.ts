@@ -1,5 +1,8 @@
 export const visitBudget = (crowd: number) => Math.max(1, crowd * 0.12);
 
+export const limitNote = (budget: number) =>
+  `Stopped early at this visit's $${budget.toFixed(2)} AI limit.`;
+
 export const successRule = (maySubmit: boolean) =>
   maySubmit
     ? "The screen must show that the goal is complete."
