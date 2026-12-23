@@ -62,3 +62,5 @@ alter table issues add column if not exists suggested_rank int;
 alter table runs add column if not exists source_visit uuid references visits(id) on delete set null;
 alter table runs add column if not exists source_issue uuid references issues(id) on delete set null;
 alter table runs add column if not exists changed_limit text;
+alter table runs add column if not exists owner_id text;
+create index if not exists runs_owner_created on runs (owner_id, created_at desc);
