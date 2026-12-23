@@ -90,3 +90,4 @@ create table if not exists worker_seen (
   id boolean primary key default true check (id),
   at timestamptz not null default now()
 );
+alter table visits add column if not exists failure_reason text;

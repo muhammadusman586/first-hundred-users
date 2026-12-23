@@ -29,48 +29,60 @@ export function NewVisit({
   goal,
   hasKey,
   draftId,
-  resume,
 }: {
   hasKey: boolean;
   draftId: string;
-  resume: boolean;
   url?: string;
   goal?: string;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [missing, setMissing] = useState(!hasKey);
-  const [restored, setRestored] = useState(!resume);
-  const [draft, setDraft] = useState({ url, goal });
+  const prefilled = url !== undefined || goal !== undefined;
+  const [restored, setRestored] = useState(prefilled);
+  const [size, setSize] = useState<number>(5);
+  const [draft, setDraft] = useState({ url, goal, maySubmit: false, allowed: false });
   useEffect(() => {
-    if (!resume) return;
+    if (prefilled) return;
     try {
       const stored = JSON.parse(sessionStorage.getItem(draftId) ?? "null");
-      if (typeof stored?.url === "string" && typeof stored?.goal === "string") setDraft(stored);
-      sessionStorage.removeItem(draftId);
+      if (typeof stored?.url === "string" && typeof stored.goal === "string") {
+        setDraft(stored);
+        if (sizes.includes(stored.crowd)) setSize(stored.crowd);
+      }
     } catch {
       setError("Could not restore the visit details in this browser.");
     } finally {
       setRestored(true);
     }
-  }, [draftId, resume]);
+  }, [draftId, prefilled]);
 
-  function settings() {
-    if (!formRef.current) return;
+  function saveDraft() {
+    if (!formRef.current) return false;
     const form = new FormData(formRef.current);
     try {
       sessionStorage.setItem(
         draftId,
-        JSON.stringify({ url: form.get("url"), goal: form.get("goal") }),
+        JSON.stringify({
+          url: form.get("url"),
+          goal: form.get("goal"),
+          crowd: Number(form.get("crowd")),
+          maySubmit: form.has("maySubmit"),
+          allowed: form.has("allowed"),
+        }),
       );
-      router.push("/app/settings?from=new");
+      return true;
     } catch {
       setError(
         "Storage is unavailable. Copy your visit details before opening Settings from the menu.",
       );
+      return false;
     }
   }
-  const [size, setSize] = useState<number>(5);
+
+  function settings() {
+    if (saveDraft()) router.push("/app/settings?from=new");
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const crowd = useMemo(() => makeCrowd(size), [size]);
@@ -96,6 +108,9 @@ export function NewVisit({
       const answer = await response.json();
       if (response.status === 409) setMissing(true);
       if (!response.ok) throw new Error(answer.error);
+      try {
+        sessionStorage.removeItem(draftId);
+      } catch {}
       router.push(`/run/${answer.id}`);
     } catch (failure) {
       setError(
@@ -111,7 +126,7 @@ export function NewVisit({
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
       <Card className="p-5 sm:p-6">
-        <form ref={formRef} onSubmit={send} className="grid gap-5">
+        <form ref={formRef} onChange={saveDraft} onSubmit={send} className="grid gap-5">
           <label className="text-sm font-medium">
             Website
             <input
@@ -166,7 +181,12 @@ export function NewVisit({
           </fieldset>
           <div className="grid gap-1 text-sm text-ink-2">
             <label className="flex cursor-pointer gap-3 py-1.5">
-              <input type="checkbox" name="maySubmit" className={box} />
+              <input
+                type="checkbox"
+                name="maySubmit"
+                defaultChecked={draft.maySubmit}
+                className={box}
+              />
               <span>
                 Let them send forms with made-up details
                 <span className="block text-muted">
@@ -176,7 +196,13 @@ export function NewVisit({
               </span>
             </label>
             <label className="flex cursor-pointer gap-3 py-1.5">
-              <input type="checkbox" name="allowed" required className={box} />
+              <input
+                type="checkbox"
+                name="allowed"
+                defaultChecked={draft.allowed}
+                required
+                className={box}
+              />
               <span>This is my website, or I have permission to test it</span>
             </label>
           </div>

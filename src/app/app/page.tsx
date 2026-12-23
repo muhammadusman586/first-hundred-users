@@ -14,7 +14,7 @@ import {
 import { SetupGuide } from "@/components/dash/SetupGuide";
 import { keyStatus } from "@/lib/keys";
 import { Stat } from "@/components/ui";
-import { only, problems, share, sites, trips } from "@/lib/overview";
+import { only, problems, share, sites, trips, type Trip } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
@@ -31,14 +31,15 @@ export default async function Overview({
   const title = (
     <Title note="How AI visitors got on with your websites, and what to fix first.">Overview</Title>
   );
+  const active = (trip: Trip) => trip.status === "visiting" || trip.status === "reading";
   const firstVisit =
     !site &&
-    !everything.some((trip) => trip.status === "done" || trip.guests.some((guest) => guest.page));
+    !everything.some(
+      (trip) =>
+        trip.status === "done" || (!active(trip) && trip.guests.some((guest) => guest.page)),
+    );
   const guide = firstVisit ? (
-    <SetupGuide
-      hasKey={Boolean(await keyStatus(owner))}
-      runId={everything.find((trip) => trip.status === "visiting")?.id}
-    />
+    <SetupGuide hasKey={Boolean(await keyStatus(owner))} runId={everything.find(active)?.id} />
   ) : null;
   if (!all.length)
     return (

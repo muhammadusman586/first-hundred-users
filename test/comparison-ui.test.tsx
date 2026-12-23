@@ -152,10 +152,21 @@ test.each([
         stop_reason: reason,
         problem: "Same message for every cause",
       },
-      seats: data.seats.map((s) => ({ ...s, status: transient ? "failed" : "stopped" })),
+      seats: data.seats.map((s) => ({
+        ...s,
+        status: transient ? "failed" : "stopped",
+        last_page: reason === "limited" ? "/" : null,
+      })),
     };
     const html = renderToStaticMarkup(<Crowd first={first} />);
-    expect(html).toContain(transient ? "Nobody could get in" : "Stopped before anyone got in");
+    expect(html).toContain(
+      reason === "limited"
+        ? "OpenAI limited every visitor"
+        : transient
+          ? "Nobody could get in"
+          : "Stopped before anyone got in",
+    );
+    expect(html).not.toContain("No problems reported");
     expect(html).toContain(`href="${href}"`);
     expect(html).not.toContain("Got there");
     expect(html).not.toContain("Gave up");

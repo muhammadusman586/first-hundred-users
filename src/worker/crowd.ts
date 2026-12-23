@@ -43,10 +43,10 @@ export async function walk(enter: Enter, job: Job, signal?: AbortSignal) {
         mine,
       )
     ).length > 0;
-  const end = (status: string, ending: string | null, page?: string) =>
+  const end = (status: string, ending: string | null, page?: string, reason?: KeyError["reason"]) =>
     db().query(
-      "update visits set status = $3, ending = $4, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
-      [...mine, status, ending, page ?? null],
+      "update visits set status = $3, ending = $4, failure_reason = $6, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
+      [...mine, status, ending, page ?? null, reason ?? null],
     );
   const beat = setInterval(() => {
     db()
@@ -136,6 +136,8 @@ export async function walk(enter: Enter, job: Job, signal?: AbortSignal) {
         "failed",
         failure?.message ??
           "This visitor could not finish after three tries. Check that the site opens and try again.",
+        undefined,
+        failure?.reason,
       );
   } finally {
     clearInterval(beat);
@@ -167,14 +169,25 @@ export async function wrapUp() {
       .catch(() => {});
   }, 25000);
   try {
-    const visits = await rows<Visit>("select * from visits where run_id = $1 order by seat", [
-      run.id,
-    ]);
+    const visits = await rows<Visit & { failure_reason: string | null }>(
+      "select * from visits where run_id = $1 order by seat",
+      [run.id],
+    );
     const full = run.cost >= run.budget ? limitNote(run.budget) : null;
     if (visits.every((v) => v.status === "stopped" && !v.last_page)) {
       await db().query(
         "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
         [run.id, full],
+      );
+      return void (await tell(run.id));
+    }
+    if (visits.every((v) => v.status === "failed" && v.failure_reason === "limited")) {
+      await db().query(
+        "update runs set status = 'failed', stop_reason = 'limited', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
+        [
+          run.id,
+          "OpenAI kept rate limiting requests. No visitor could complete the test. Wait a few minutes, then start again.",
+        ],
       );
       return void (await tell(run.id));
     }

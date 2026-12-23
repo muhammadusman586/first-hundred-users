@@ -14,7 +14,7 @@ const steps = [
 
 export function SetupGuide({ hasKey, runId }: { hasKey: boolean; runId?: string }) {
   const router = useRouter();
-  const current = !hasKey ? 0 : runId ? 2 : 1;
+  const current = runId ? 2 : hasKey ? 1 : 0;
   const next = steps[current];
 
   useEffect(() => {

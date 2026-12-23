@@ -27,7 +27,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <ThemeScript />
         <a
           href="#content"
-          className="sr-only z-40 rounded-lg bg-press px-4 py-3 text-press-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+          className="sr-only z-40 rounded-lg bg-press px-4 py-3 text-press-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:min-h-11 focus:py-2.5"
         >
           Skip to content
         </a>
