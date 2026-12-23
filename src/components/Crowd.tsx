@@ -83,13 +83,16 @@ export function Crowd({ first }: { first: Snapshot }) {
 
   const single = !live && run.changed_limit && pair && seats[0] ? run.changed_limit : undefined;
 
+  const limited = run.stop_reason === "limited";
   const empty =
     (run.status === "stopped" || run.status === "failed") &&
     seats.every(
       (seat) =>
-        !seat.steps && !seat.last_page && seat.status !== "reached" && seat.status !== "left",
+        !seat.steps &&
+        (limited || !seat.last_page) &&
+        seat.status !== "reached" &&
+        seat.status !== "left",
     );
-  const limited = run.stop_reason === "limited";
   const headline = limited
     ? "OpenAI limited every visitor"
     : empty
