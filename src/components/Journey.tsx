@@ -52,7 +52,7 @@ function Row({ name, parts, max, note, seats, runId }: { name: string; parts: { 
       <Meter className="mt-1.5 h-2" parts={parts} max={max} />
       {seats.length > 0 && (
         <ul className="mt-2.5 flex flex-wrap gap-1.5">
-          {seats.map((s) => <li key={s.id} data-seat={s.id}><Link href={`/run/${runId}/visitor/${s.id}`} title={`${s.persona.name}, ${s.persona.age}`} aria-label={`${s.persona.name}: ${doing[s.status]}`} className="block rounded-full"><Avatar persona={s.persona} status={s.status} size={32} /></Link></li>)}
+          {seats.map((s) => <li key={s.id} data-seat={s.id}><Link href={`/run/${runId}/visitor/${s.id}`} title={`${s.persona.name}, ${s.persona.age}`} aria-label={`${s.persona.name}: ${doing[s.status]}`} className="group block rounded-full transition-[translate] duration-200 ease-out hover:-translate-y-0.5"><Avatar persona={s.persona} status={s.status} size={32} /></Link></li>)}
         </ul>
       )}
     </li>

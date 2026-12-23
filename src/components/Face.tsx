@@ -24,6 +24,8 @@ const front: Record<string, React.ReactNode> = {
   p: <><path d="M11.700 15c0-5 3.600-8 8.300-8s8.300 3 8.300 8z" /><rect x="10.800" y="13.200" width="18.400" height="3.200" rx="1.600" /></>,
 };
 
+const smile = "M16.500 22.500c1.800 2.600 5.200 2.600 7 0";
+
 export function Face({ persona, status }: { persona: Persona; status?: VisitStatus }) {
   const [hair, skin] = looks[persona.name] ?? "s2";
   const pick = [...persona.name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
@@ -31,7 +33,7 @@ export function Face({ persona, status }: { persona: Persona; status?: VisitStat
   const shade = `var(--skin-${skin})`;
   const covered = hair === "k" || hair === "p";
   const strands = covered ? `var(--wear-${((pick + 2) % 6) + 1})` : persona.age >= 58 ? "var(--hair-4)" : `var(--hair-${Number(skin) > 2 ? 1 : (pick % 3) + 1})`;
-  const mouth = status === "reached" ? "M16.500 22.500c1.800 2.600 5.200 2.600 7 0" : status === "left" ? "M17 24.400c1.500-2 4.500-2 6 0" : "M17.500 23.500h5";
+  const mouth = status === "reached" ? smile : status === "left" ? "M17 24.400c1.500-2 4.500-2 6 0" : "M17.500 23.500h5";
   return (
     <svg aria-hidden viewBox="0 0 40 40" className="block size-full">
       <rect width="40" height="40" fill={`var(--sky-${wear})`} />
@@ -40,9 +42,12 @@ export function Face({ persona, status }: { persona: Persona; status?: VisitStat
       <path d="M16.800 25h6.400v5.500c0 1.800-1.300 3-3.200 3s-3.200-1.200-3.200-3z" fill={shade} />
       <path d="M12.200 17.500C12.200 11.500 15.500 9 20 9s7.800 2.500 7.800 8.500c0 6.500-3.300 10.500-7.800 10.500s-7.800-4-7.800-10.500z" fill={shade} />
       <g fill={strands}>{front[hair]}</g>
-      <g fill="var(--face)"><circle cx="16.800" cy="18.800" r="1.150" /><circle cx="23.200" cy="18.800" r="1.150" /></g>
+      <g fill="var(--face)" className="origin-center [transform-box:fill-box] group-hover:animate-blink group-hover/face:animate-blink"><circle cx="16.800" cy="18.800" r="1.150" /><circle cx="23.200" cy="18.800" r="1.150" /></g>
       {persona.sight === "weak" && <g fill="none" stroke="var(--face)" strokeWidth="1"><circle cx="16.800" cy="18.800" r="2.900" /><circle cx="23.200" cy="18.800" r="2.900" /><path d="M19.700 18.500h.6" /></g>}
-      <path d={mouth} fill="none" stroke="var(--face)" strokeWidth="1.300" strokeLinecap="round" />
+      <g fill="none" stroke="var(--face)" strokeWidth="1.300" strokeLinecap="round">
+        <path d={mouth} className={status ? "" : "transition-opacity duration-150 group-hover/face:opacity-0"} />
+        {!status && <path d={smile} className="opacity-0 transition-opacity duration-150 group-hover/face:opacity-100" />}
+      </g>
     </svg>
   );
 }

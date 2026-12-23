@@ -114,12 +114,14 @@
   --radius-xl: 14px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-rise: rise 0.35s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  --animate-blink: blink 0.5s ease-in-out;
   --animate-breathe: breathe 1.8s ease-in-out infinite;
   --animate-tabbing: tabbing 5s steps(1) infinite;
   --animate-loading: loading 6s cubic-bezier(0.3, 0.1, 0.4, 1) infinite;
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes blink { 0%, 50%, 100% { transform: none; } 25%, 75% { transform: scaleY(0.1); } }
 @keyframes breathe { 50% { opacity: 0.35; } }
 
 @keyframes tabbing { 0%, 100% { opacity: 0; } 5%, 32% { opacity: 1; } 33% { opacity: 0; } }
