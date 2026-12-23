@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { action, Mark } from "./CompareUI";
 import type { Run } from "@/lib/types";
 
 export function VisitAgain({ run }: { run: Run }) {
@@ -22,10 +23,16 @@ export function VisitAgain({ run }: { run: Run }) {
     setBusy(false);
   }
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-4">
-      <button onClick={repeat} disabled={busy} className="rounded-lg bg-go px-4 py-2 font-semibold text-white hover:bg-go-deep disabled:opacity-50">{busy ? "Sending…" : "Visit again"}</button>
-      {run.previous_id && <Link className="font-semibold text-go underline underline-offset-4" href={`/run/${run.id}/compare`}>Compare visits</Link>}
-      <p className="text-sm text-soft">Same {run.crowd} visitors · ${run.budget.toFixed(2)} AI limit · {run.may_submit ? "Forms may be sent again" : "No forms sent"}</p>
+    <div className="mt-5 flex flex-wrap items-center gap-3">
+      <button onClick={repeat} disabled={busy} className={`${action} bg-ink text-wall hover:bg-ink/85 disabled:opacity-50`}>
+        <Mark name="again" />{busy ? "Sending…" : "Visit again"}
+      </button>
+      {run.previous_id && (
+        <Link className={`${action} border border-line hover:bg-ink/5`} href={`/run/${run.id}/compare`}>
+          <Mark name="compare" />Compare visits
+        </Link>
+      )}
+      <p className="text-xs text-soft tabular-nums">Same {run.crowd} visitors · ${run.budget.toFixed(2)} AI limit · {run.may_submit ? "Forms may be sent again" : "No forms sent"}</p>
       {error && <p role="alert" className="text-stuck">{error}</p>}
     </div>
   );

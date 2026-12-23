@@ -2,76 +2,87 @@ import Link from "next/link";
 import type { comparison } from "@/lib/compare";
 import type { Issue } from "@/lib/types";
 import type { Seat, Snapshot } from "@/lib/views";
-import { Person } from "./Person";
+import { Empty, eyebrow, Mark, panel } from "./CompareUI";
 
 type Result = NonNullable<Awaited<ReturnType<typeof comparison>>>;
 const labels = { reached: "Got there", left: "Gave up", failed: "Failed", stopped: "Stopped", visiting: "Visiting", waiting: "Waiting" };
-const link = "font-semibold text-go underline decoration-go/40 underline-offset-4 hover:decoration-go";
 const sections = [
-  ["gone", "Gone from the report", "The page was visited, but we found no match."],
-  ["still", "Still there", "The recordings suggest the same problem."],
-  ["new", "New this time", "We found no match in the earlier report."],
-  ["unreached", "Not reached this time", "The crowd missed at least one page where this happened."],
+  ["gone", "Gone from the report", "Visitors saw the page again, but we found no matching report."],
+  ["still", "Still there", "Both visits show signs of the same problem."],
+  ["new", "New this time", "We found no matching report in the earlier visit."],
+  ["unreached", "Not reached this time", "Visitors missed at least one page where this happened."],
 ] as const;
 
 function Score({ label, data }: { label: string; data: Snapshot }) {
   const reached = data.seats.filter(s => s.status === "reached").length;
   const finished = reached + data.seats.filter(s => s.status === "left").length;
   return (
-    <div className="rounded-2xl bg-floor p-5">
-      <Link href={`/run/${data.run.id}`} className={link}>{label} visit ↗</Link>
-      <p className="mt-2 text-2xl font-bold tracking-tight">{reached} of {finished} got there</p>
-      <div className="mt-3 flex gap-px" aria-hidden>
-        {data.seats.map(s => <span key={s.id} className={`h-2 flex-1 rounded-full ${s.status === "reached" ? "bg-there" : s.status === "left" ? "bg-soft/50" : "bg-white"}`} />)}
-      </div>
-      {finished < data.run.crowd && <p className="mt-2 text-sm text-soft">{data.run.crowd - finished} unfinished and excluded</p>}
-    </div>
+    <Link href={`/run/${data.run.id}`} className={`${panel} group p-5 transition-colors hover:border-ink/30`}>
+      <span className={`${eyebrow} flex items-center justify-between group-hover:text-ink`}>{label} visit <Mark name="open" /></span>
+      <span className="mt-3 flex flex-wrap items-baseline gap-2">
+        <b className="font-mono text-3xl font-medium tracking-tight">{reached}<span className="text-lg text-soft"> / {finished}</span></b>
+        <span className="text-sm text-soft">got there</span>
+      </span>
+      <span className="mt-4 flex gap-px" aria-hidden>
+        {data.seats.map(s => <span key={s.id} className={`h-1.5 flex-1 rounded-sm ${s.status === "reached" ? "bg-go" : s.status === "left" ? "bg-ink/15" : "border border-line"}`} />)}
+      </span>
+      {finished < data.run.crowd && <span className="mt-2 block text-sm text-soft">{data.run.crowd - finished} unfinished and excluded</span>}
+    </Link>
   );
 }
 
 function Proof({ label, data, issue }: { label: string; data: Snapshot; issue: Issue }) {
   const people = new Map(data.seats.map(s => [s.id, s]));
   return (
-    <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-      <span className="text-soft">{label} · {issue.visitors} affected</span>
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span className="min-w-32 text-soft">{label} · {issue.visitors} affected</span>
       {issue.evidence.map(e => (
-        <Link key={`${e.visit}-${e.n}`} className={link} href={`/run/${data.run.id}/visitor/${e.visit}?step=${e.n}`}>
-          {people.get(e.visit)?.persona.name} · Step {e.n}
+        <Link key={`${e.visit}-${e.n}`} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1.5 font-medium transition-colors hover:bg-ink/5" href={`/run/${data.run.id}/visitor/${e.visit}?step=${e.n}`}>
+          <Mark name="replay" />{people.get(e.visit)?.persona.name} <span className="text-soft">· Step {e.n}</span>
         </Link>
       ))}
     </div>
   );
 }
 
-function Outcome({ seat, id }: { seat: Seat; id: string }) {
-  return seat.steps ? <Link className={link} href={`/run/${id}/visitor/${seat.id}`}>{labels[seat.status]}</Link> : <span>{labels[seat.status]}</span>;
+function Outcome({ seat, id, label }: { seat: Seat; id: string; label: string }) {
+  const text = <><span className="sr-only">{label} </span>{labels[seat.status]}</>;
+  return seat.steps ? <Link className="underline decoration-line underline-offset-4 hover:decoration-current" href={`/run/${id}/visitor/${seat.id}`}>{text}</Link> : <span>{text}</span>;
 }
 
 export function Comparison({ before, after, groups, changed }: Result) {
   return (
-    <div className="pt-4 wrap-anywhere">
-      <p className="text-soft">{new URL(after.run.url).host} · Same {after.run.crowd} AI visitors</p>
-      <h1 className="mt-1 text-4xl font-bold tracking-tight">What changed?</h1>
-      <p className="mt-2 text-soft">Goal · {after.run.goal}</p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+    <div className="pt-4 text-sm tabular-nums wrap-anywhere">
+      <p className={eyebrow}>Visit comparison</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight">{new URL(after.run.url).host}</h1>
+      <p className="mt-2 text-soft">Same {after.run.crowd} AI visitors · {after.run.goal}</p>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
         <Score label="Earlier" data={before} />
         <Score label="Repeat" data={after} />
       </div>
-      <p className="mt-3 text-soft">Small crowds can take different paths. A missing report doesn’t prove a fix. Check the replays before drawing conclusions.</p>
-      <div className="mt-10 grid items-start gap-10 lg:grid-cols-[1fr_21rem]">
+      <p className="mt-4 flex items-start gap-2 text-sm/4 text-soft"><Mark name="info" />Small crowds can take different paths. A missing report doesn’t prove a fix. Check the replays.</p>
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section>
-          <h2 className="text-2xl font-bold tracking-tight">What got in their way</h2>
-          <p className="mt-1 text-sm text-soft">We compare recorded snags on the same path. Similar problems can be mixed up or missed.</p>
-          {sections.map(([key, title, detail]) => (
-            <section key={key} className="mt-6 border-t border-line pt-4">
-              <h3 className="text-lg font-bold">{title} <span className="ml-1 rounded-md bg-floor px-2 py-1 text-sm">{groups[key].length}</span></h3>
-              <p className="mt-1 text-sm text-soft">{detail}</p>
+          <h2 className="text-lg font-semibold tracking-tight">Reported problems</h2>
+          <p className="mt-1 text-soft">We match recorded snags on the same path. Similar problems can be mixed up or missed.</p>
+          {!before.issues.length && !after.issues.length ? (
+            <div className={`${panel} mt-4`}><Empty message="Neither crowd reported a problem." id={after.run.id} /></div>
+          ) : sections.map(([key, title, detail]) => (
+            <section key={key} className={`${panel} mt-5`}>
+              <header className="flex items-center gap-3 p-5">
+                <span className="rounded-lg border border-line bg-ink/[.04] p-2"><Mark name={key} /></span>
+                <div className="flex-1">
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-0.5 text-xs text-soft">{groups[key].length ? detail : "No problems in this group."}</p>
+                </div>
+                <span className="font-mono text-soft">{groups[key].length}</span>
+              </header>
               {groups[key].map(({ before: a, after: b }) => {
                 const issue = b ?? a!;
                 return (
-                  <article key={issue.id} className="mt-3 rounded-xl border border-line bg-white p-4">
-                    <h4 className="font-bold">{issue.title} <span className="ml-1 font-normal text-soft">{issue.page}</span></h4>
-                    {a && b && a.title !== b.title && <p className="text-sm text-soft">Earlier wording · {a.title}</p>}
+                  <article key={issue.id} className="border-t border-line p-5">
+                    <h4 className="font-medium">{issue.title} <code className="ml-1 text-xs text-soft">{issue.page}</code></h4>
+                    {a && b && a.title !== b.title && <p className="mt-1 text-xs text-soft">Earlier wording · {a.title}</p>}
                     {a && <Proof label="Before" issue={a} data={before} />}
                     {b && <Proof label="After" issue={b} data={after} />}
                   </article>
@@ -80,16 +91,17 @@ export function Comparison({ before, after, groups, changed }: Result) {
             </section>
           ))}
         </section>
-        <section className="rounded-2xl bg-floor p-5 max-lg:row-start-1">
-          <h2 className="text-xl font-bold tracking-tight">Different outcomes · {changed.length}</h2>
-          {changed.length === 0 && <p className="mt-2 text-soft">Everyone had the same outcome both times.</p>}
+        <section className={`${panel} max-lg:row-start-1`}>
+          <h2 className="flex justify-between gap-2 p-5 font-semibold">Changed outcomes <span className="font-mono font-normal text-soft">{changed.length}</span></h2>
+          {!changed.length && <Empty message="Everyone had the same outcome both times." id={after.run.id} />}
           {changed.map(({ before: a, after: b }) => (
-            <div key={a.id} className="mt-4 flex items-center gap-3 border-t border-line pt-4">
-              <Person seat={b.seat} persona={b.persona} status={b.status} />
-              <div>
-                <p><b>{b.persona.name}</b> <span className="text-sm text-soft">#{b.seat} · {b.persona.device}</span></p>
-                <p className="text-sm"><Outcome seat={a} id={before.run.id} /> → <Outcome seat={b} id={after.run.id} /></p>
-              </div>
+            <div key={a.id} className="border-t border-line p-5">
+              <p className="flex flex-wrap items-center gap-2 font-medium">{b.persona.name} <span className="text-xs font-normal text-soft">#{b.seat} · {b.persona.device}</span></p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-2">
+                <Outcome seat={a} id={before.run.id} label="Before" />
+                <span aria-hidden className="text-soft">→</span>
+                <span className={b.status === "reached" ? "text-there" : b.status === "left" ? "text-stuck" : "text-soft"}><Outcome seat={b} id={after.run.id} label="After" /></span>
+              </p>
             </div>
           ))}
         </section>
