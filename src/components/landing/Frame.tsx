@@ -1,20 +1,12 @@
-import { ArrowRight, Footprints } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "../ThemeToggle";
 import { button } from "../ui";
+import { Logo } from "./Logo";
 
 export const pad = "px-4 sm:px-8";
 
 const links = [["#watch", "A replay"], ["#visitors", "The visitors"], ["#results", "What you get"], ["#questions", "Questions"]];
-
-export function Logo() {
-  return (
-    <Link href="/" className="flex min-h-10 min-w-0 items-center gap-2.5 font-semibold tracking-tight">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-press text-press-ink"><Footprints size={17} strokeWidth={2} /></span>
-      <span className="truncate">First Hundred Users</span>
-    </Link>
-  );
-}
 
 export function LandingBar() {
   return (
@@ -35,7 +27,7 @@ export function LandingBar() {
 
 export function StartForm({ id }: { id: string }) {
   return (
-    <form action="/app" className="flex w-full max-w-lg items-center gap-1.5 rounded-xl border border-field bg-card p-1.5 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
+    <form action="/app/new" className="flex w-full max-w-lg items-center gap-1.5 rounded-xl border border-field bg-card p-1.5 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <label htmlFor={id} className="sr-only">Your website</label>
       <input id={id} name="url" required autoComplete="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="yourwebsite.com" className="h-11 min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted" />
       <button className={`${button.primary} min-h-11 shrink-0`}>Send visitors<ArrowRight size={16} strokeWidth={2} className="max-sm:hidden" /></button>

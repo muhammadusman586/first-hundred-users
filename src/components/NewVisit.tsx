@@ -40,7 +40,7 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
       <Card className="p-5 sm:p-6">
         <form onSubmit={send} className="grid gap-5">
           <label className="text-sm font-medium">Website

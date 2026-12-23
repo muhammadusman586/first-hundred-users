@@ -1,10 +1,34 @@
-import { TopBar } from "./TopBar";
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { problems, trips } from "@/lib/overview";
+import { Crumbs, Links, PhoneMenu } from "./dash/Nav";
+import { Logo } from "./landing/Logo";
+import { ThemeToggle } from "./ThemeToggle";
+import { button } from "./ui";
+
+async function Counted() {
+  await connection();
+  const all = await trips();
+  const found = await problems(all);
+  return <Links counts={{ visits: all.length, problems: found.length }} />;
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
+  const menu = <Suspense fallback={<div className="h-80" />}><Counted /></Suspense>;
   return (
-    <>
-      <TopBar />
-      <main id="content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pt-8 pb-24 outline-none sm:px-6">{children}</main>
-    </>
+    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-card p-4 max-lg:hidden"><Logo />{menu}</aside>
+      <div className="min-w-0">
+        <header className="sticky top-0 z-30 border-b border-line bg-glass backdrop-blur-xl">
+          <div className="flex h-14 items-center justify-between gap-3 px-4 max-lg:pl-2 sm:px-6">
+            <div className="flex min-w-0 items-center gap-1"><Suspense><PhoneMenu>{menu}</PhoneMenu><Crumbs /></Suspense></div>
+            <div className="flex shrink-0 items-center gap-2"><ThemeToggle /><Link href="/app/new" className={`${button.primary} max-sm:hidden`}><Plus size={16} strokeWidth={2} />New visit</Link></div>
+          </div>
+        </header>
+        <main id="content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pt-6 pb-20 outline-none sm:px-6">{children}</main>
+      </div>
+    </div>
   );
 }

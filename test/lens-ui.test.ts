@@ -40,17 +40,17 @@ test.skipIf(!up)("the landing page, the start page and a visit page fit a small 
   const id = await start();
   const phone = await make(340, 700);
   expect(await overflow(phone, app)).toBeLessThanOrEqual(0);
-  expect(await overflow(phone, `${app}/app`)).toBeLessThanOrEqual(0);
+  for (const path of ["app", "app/new", "app/visits", "app/problems", "app/visitors"]) expect(await overflow(phone, `${app}/${path}`)).toBeLessThanOrEqual(0);
   expect(await overflow(phone, `${app}/run/${id}`)).toBeLessThanOrEqual(0);
   const page = await phone.newPage();
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`${app}/app`);
-  const card = page.locator(`#past a[href="/run/${id}"]`);
+  await page.goto(`${app}/app/visits`);
+  const card = page.locator(`main a[href="/run/${id}"]`);
   await card.waitFor();
-  expect(await card.evaluate((link) => {
-    const { left, right } = link.getBoundingClientRect();
-    return [left, right];
-  })).toEqual([16, 359]);
+  expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "New visit" }).click();
+  await page.waitForURL(`${app}/app/new`);
   expect(await page.locator('input[name=crowd]:checked').inputValue()).toBe("5");
   await page.getByText(/AI spending limit .*1\.00/).waitFor();
   await page.locator("label").filter({ has: page.locator('input[name=crowd][value="10"]') }).click();
@@ -75,7 +75,7 @@ test.skipIf(!up)("a visit survives a reload and can be deleted from a phone", as
   await page.getByRole("button", { name: "Delete" }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete for good" }).click();
-  await page.waitForURL(`${app}/app`, { timeout: 15000 });
+  await page.waitForURL(`${app}/app/visits`, { timeout: 15000 });
   expect((await fetch(`${app}/api/runs/${id}`)).status).toBe(404);
   await context.close();
 }, 200000);
@@ -96,7 +96,7 @@ for (const width of [1280, 390]) {
     const page = await context.newPage();
     const posts: number[] = [];
     page.on("response", (r) => { if (r.request().method() === "POST" && r.url().endsWith("/api/runs")) posts.push(r.status()); });
-    await page.goto(`${app}/app`);
+    await page.goto(`${app}/app/new`);
     await page.waitForLoadState("networkidle");
     for (const [url, goal, message] of asks) {
       await page.fill("input[name=url]", url);
@@ -117,7 +117,7 @@ test.skipIf(!up)("the start form cannot be sent without permission or with a sho
   const page = await context.newPage();
   const posts: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/runs")) posts.push(r.url()); });
-  await page.goto(`${app}/app`);
+  await page.goto(`${app}/app/new`);
   await page.waitForLoadState("networkidle");
   await page.fill("input[name=url]", "example.com");
   await page.fill("textarea[name=goal]", "Order one box of mangoes.");
@@ -133,7 +133,7 @@ test.skipIf(!up)("the start form cannot be sent without permission or with a sho
 test.skipIf(!up)("the start form can be used with the keyboard alone", async () => {
   const context = await make(1280);
   const page = await context.newPage();
-  await page.goto(`${app}/app`);
+  await page.goto(`${app}/app/new`);
   await page.waitForLoadState("networkidle");
   const seen: string[] = [];
   await page.focus("input[name=url]");

@@ -1,0 +1,136 @@
+import { ArrowRight, CircleCheck, Footprints, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { guestsOf, share, type Problem, type Trip } from "@/lib/overview";
+import { Avatar } from "../Avatar";
+import { button, Card, Chip, Empty, Meter, type Mood } from "../ui";
+import { limits, pageName } from "../words";
+
+export const states: Record<Trip["status"], { label: string; mood: Mood; live?: boolean }> = {
+  visiting: { label: "Visiting now", mood: "brand", live: true },
+  reading: { label: "Reading notes", mood: "brand", live: true },
+  done: { label: "Finished", mood: "good" },
+  stopped: { label: "Stopped", mood: "ok" },
+  failed: { label: "Could not finish", mood: "bad" },
+};
+const time = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+export const more = "inline-flex min-h-9 items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink max-sm:min-h-11";
+
+export const NoVisits = () => <Empty icon={Footprints} tone="orange" title="No visits yet" note="Send your first five visitors. What they did and where they got stuck will show up here."><Link href="/app/new" className={button.primary}>Send visitors</Link></Empty>;
+
+export function VisitChart({ trips }: { trips: Trip[] }) {
+  const bars = trips.filter((t) => !t.single && t.reached + t.gaveUp > 0).slice(0, 12).reverse();
+  if (!bars.length) return <p className="grid h-56 place-items-center text-sm text-muted">Finished visits will be charted here</p>;
+  return (
+    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3">
+      <div aria-hidden className="flex h-56 flex-col justify-between text-right font-mono text-xs leading-none text-muted tabular-nums"><span>100%</span><span>50%</span><span>0%</span></div>
+      <div className="relative h-56">
+        <div aria-hidden className="absolute inset-0 flex flex-col justify-between">{[0, 1, 2].map((n) => <span key={n} className="border-t border-dashed border-rail" />)}</div>
+        <ul className="relative flex h-full items-end justify-around gap-1.5 sm:gap-3">
+          {bars.map((t, i) => {
+            const all = t.reached + t.gaveUp;
+            return (
+              <li key={t.id} className={`h-full max-w-14 min-w-0 flex-1 ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}>
+                <Link href={`/run/${t.id}`} aria-label={`${t.site}, ${day.format(new Date(t.created_at))}: ${t.reached} got there, ${t.gaveUp} gave up`} className="group relative flex h-full flex-col gap-0.5 rounded-md">
+                  <span className="rounded-md bg-bad opacity-25 transition-opacity group-hover:opacity-45" style={{ flexGrow: t.gaveUp, flexBasis: 0 }} />
+                  {t.reached > 0 && <span className="rounded-md bg-good transition-opacity group-hover:opacity-85" style={{ flexGrow: t.reached, flexBasis: 0 }} />}
+                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 rounded-lg border border-line bg-card px-3 py-2 text-xs whitespace-nowrap shadow-card group-hover:block group-focus-visible:block"><span className="block font-medium">{t.site}</span><span className="mt-0.5 block text-muted">{t.reached} of {all} got there</span></span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <span />
+      <ul aria-hidden className="mt-2.5 flex justify-around gap-1.5 sm:gap-3">{bars.map((t, i) => <li key={t.id} className={`max-w-14 min-w-0 flex-1 text-center font-mono text-xs text-muted tabular-nums ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}>{t.reached}/{t.reached + t.gaveUp}</li>)}</ul>
+    </div>
+  );
+}
+
+export const byLimit = (all: Trip[]) => {
+  const guests = guestsOf(all);
+  return limits.map((limit) => {
+    const own = guests.filter((g) => limit.has(g.persona));
+    return { limit, guests: own, reached: own.filter((g) => g.status === "reached").length };
+  }).filter((l) => l.guests.length).sort((a, b) => a.reached / a.guests.length - b.reached / b.guests.length);
+};
+
+export function Struggles({ trips }: { trips: Trip[] }) {
+  return (
+    <ul className="grid gap-4">
+      {byLimit(trips).slice(0, 6).map(({ limit, guests, reached }) => (
+        <li key={limit.id}>
+          <div className="flex items-center gap-2.5 text-sm"><limit.icon size={16} strokeWidth={1.75} className="shrink-0 text-muted" /><span className="flex-1 truncate">{limit.label}</span><span className="font-mono text-ink-2 tabular-nums">{share(reached, guests.length)}%</span></div>
+          <Meter className="mt-2 h-1.5" parts={[{ value: reached, mood: "good" }]} max={guests.length} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ProblemRows({ problems, site }: { problems: Problem[]; site?: boolean }) {
+  if (!problems.length) return <p className="flex items-center gap-2.5 px-5 py-8 text-sm text-muted"><CircleCheck size={16} strokeWidth={1.75} className="text-tone-green" />No problems in the latest finished visit</p>;
+  return (
+    <ul className="divide-y divide-line">
+      {problems.map((p) => (
+        <li key={p.id}>
+          <Link href={`/run/${p.run_id}?issue=${p.rank}`} className="group flex items-start gap-3.5 px-5 py-4 transition-colors hover:bg-tint">
+            <TriangleAlert size={16} strokeWidth={1.75} className={`mt-0.5 shrink-0 ${p.stopped ? "text-tone-rose" : "text-tone-amber"}`} />
+            <span className="min-w-0 flex-1"><span className="block font-medium">{p.title}</span><span className="mt-0.5 block truncate text-sm text-muted">{site && `${p.site} · `}{pageName(p.page)}</span></span>
+            <span className="shrink-0 text-right text-sm text-muted"><span className="block"><span className="font-mono text-ink tabular-nums">{p.stopped}</span> gave up</span><span className="block"><span className="font-mono tabular-nums">{p.visitors}</span> of <span className="font-mono tabular-nums">{p.crowd}</span> hit it</span></span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function VisitTable({ trips }: { trips: Trip[] }) {
+  return (
+    <div className="text-sm">
+      <div aria-hidden className="grid grid-cols-[minmax(0,1.6fr)_8.5rem_minmax(0,1fr)_6rem_8rem_7rem] gap-4 border-b border-line px-5 py-2.5 text-xs font-medium text-muted max-xl:hidden">
+        {["Website and goal", "Visitors", "Got there", "Problems", "Status", "When"].map((h) => <span key={h}>{h}</span>)}
+      </div>
+      <ul className="divide-y divide-line">
+        {trips.map((t) => {
+          const state = states[t.status];
+          return (
+            <li key={t.id}><Link href={`/run/${t.id}`} className="grid items-center gap-x-4 gap-y-3 px-5 py-3.5 transition-colors hover:bg-tint max-xl:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.6fr)_8.5rem_minmax(0,1fr)_6rem_8rem_7rem]">
+              <span className="min-w-0"><span className="block truncate font-medium">{t.site}</span><span className="block truncate text-muted">{t.goal}</span></span>
+              <span className="flex items-center max-xl:justify-self-end"><span className="flex -space-x-2">{t.guests.slice(0, 4).map((g) => <span key={g.id} className="rounded-full ring-2 ring-card"><Avatar persona={g.persona} status={g.status} mark={false} size={26} /></span>)}</span>{t.crowd > 4 && <span className="ml-2 font-mono text-xs text-muted tabular-nums">+{t.crowd - 4}</span>}</span>
+              <span className="flex items-center gap-3"><Meter className="h-1.5 max-w-32 flex-1" parts={[{ value: t.reached, mood: "good" }]} max={t.crowd} /><span className="font-mono text-ink-2 tabular-nums">{t.reached}/{t.crowd}</span></span>
+              <span className="text-ink-2 max-xl:hidden">{t.status === "done" ? <span className="font-mono tabular-nums">{t.issues}</span> : <span className="text-muted">None yet</span>}</span>
+              <span className="max-xl:justify-self-end"><Chip mood={state.mood} live={state.live}>{state.label}</Chip></span>
+              <time dateTime={new Date(t.created_at).toISOString()} className="text-muted max-xl:hidden">{time.format(new Date(t.created_at))}</time>
+            </Link></li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function Panel({ title, note, href, link, children, className = "", flush }: { title: string; note?: string; href?: string; link?: string; children: React.ReactNode; className?: string; flush?: boolean }) {
+  return (
+    <Card className={`flex min-w-0 flex-col ${className}`}>
+      <div className={`flex justify-between gap-4 px-5 pt-4 ${note ? "items-start" : "items-center"} ${flush ? "border-b border-line pb-3.5" : "pb-5"}`}>
+        <div><h2 className="font-semibold tracking-tight">{title}</h2>{note && <p className="mt-0.5 text-sm text-muted">{note}</p>}</div>
+        {href && <Link href={href} className={`${more} shrink-0`}>{link}<ArrowRight size={14} strokeWidth={1.75} /></Link>}
+      </div>
+      <div className={flush ? "" : "px-5 pb-5"}>{children}</div>
+    </Card>
+  );
+}
+
+export function SiteFilter({ sites, site, base }: { sites: string[]; site?: string; base: string }) {
+  if (sites.length < 2) return null;
+  const chip = "inline-flex min-h-9 max-w-60 shrink-0 items-center rounded-lg border border-line px-3 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=true]:border-field aria-[current=true]:bg-card aria-[current=true]:text-ink max-sm:min-h-11";
+  return (
+    <nav aria-label="Choose a website" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <Link href={base} aria-current={!site} className={chip}>All websites</Link>
+      {sites.map((s) => <Link key={s} href={`${base}?site=${encodeURIComponent(s)}`} aria-current={s === site} className={chip}><span className="truncate">{s}</span></Link>)}
+    </nav>
+  );
+}
+
+export const Title = ({ children, note }: { children: React.ReactNode; note: React.ReactNode }) => <div><h1 className="text-2xl font-semibold tracking-tight">{children}</h1><p className="mt-1 text-muted">{note}</p></div>;

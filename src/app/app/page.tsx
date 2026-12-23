@@ -1,22 +1,44 @@
+import { CircleCheck, DoorOpen, Footprints, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { NewVisit } from "@/components/NewVisit";
-import { PastSkeleton, PastVisits } from "@/components/PastVisits";
-import { PageHeader } from "@/components/ui";
+import { NoVisits, Panel, ProblemRows, SiteFilter, Struggles, Title, VisitChart, VisitTable } from "@/components/dash/Results";
+import { Stat } from "@/components/ui";
+import { only, problems, share, sites, trips } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Start a visit" };
+export const metadata: Metadata = { title: "Overview" };
 
-export default async function Start({ searchParams }: { searchParams: Promise<{ url?: string; goal?: string }> }) {
-  const { url, goal } = await searchParams;
+export default async function Overview({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
+  const everything = await trips();
+  const { site } = await searchParams;
+  const all = only(everything, site);
+  const title = <Title note="How AI visitors got on with your websites, and what to fix first.">Overview</Title>;
+  if (!all.length) return <div className="grid gap-6">{title}<NoVisits /></div>;
+  const found = await problems(all);
+  const crowds = all.filter((t) => !t.single);
+  const reached = crowds.reduce((n, t) => n + t.reached, 0);
+  const gaveUp = crowds.reduce((n, t) => n + t.gaveUp, 0);
+  const cost = all.reduce((n, t) => n + t.cost, 0);
+  const query = site ? `?site=${encodeURIComponent(site)}` : "";
+  const blockers = found.filter((p) => p.stopped > 0).length;
   return (
-    <>
-      <div id="new"><PageHeader eyebrow="New visit" title="See where people get stuck on your website" note="AI visitors with real limits try it, and you watch every step." /></div>
-      <div className="mt-6"><NewVisit url={url} goal={goal} /></div>
-      <section id="past" className="mt-16">
-        <h2 className="text-2xl font-semibold tracking-tight">Past visits</h2>
-        <Suspense fallback={<PastSkeleton />}><PastVisits /></Suspense>
-      </section>
-    </>
+    <div className="grid gap-5">
+      {title}
+      <SiteFilter sites={sites(everything)} site={site} base="/app" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+        <Stat icon={Footprints} tone="orange" label="Visits" value={all.length} note={`$${cost.toFixed(2)} of AI use`} />
+        <Stat icon={CircleCheck} tone="green" label="Got there" value={`${share(reached, reached + gaveUp)}%`} note={`${reached} of ${reached + gaveUp} visitors`} />
+        <Stat icon={DoorOpen} tone="rose" label="Gave up" value={gaveUp} note="left before the goal" />
+        <Stat icon={TriangleAlert} tone="amber" label="Problems to fix" value={found.length} note={`${blockers} made someone leave`} />
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+        <Panel title="Who got there, visit by visit" note="Oldest on the left. Choose a bar to open that visit.">
+          <VisitChart trips={all} />
+          <ul className="mt-5 flex gap-5 text-sm text-muted"><li className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-good" />Got there</li><li className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-bad opacity-25" />Gave up</li></ul>
+        </Panel>
+        <Panel title="Who struggles most" note="Share who reached the goal" href={`/app/visitors${query}`} link="Visitors"><Struggles trips={all} /></Panel>
+      </div>
+      <Panel flush title="Fix these first" note="From the latest finished visit to each website" href={`/app/problems${query}`} link="All problems"><ProblemRows problems={found.slice(0, 5)} site={!site} /></Panel>
+      <Panel flush title="Recent visits" href={`/app/visits${query}`} link="All visits"><VisitTable trips={all.slice(0, 6)} /></Panel>
+    </div>
   );
 }
