@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const input = Input.safeParse(await request.json().catch(() => null));
   if (!input.success) {
     const field = input.error.issues[0]?.path[0];
-    return problem(field === "goal" ? "Say what visitors should try to do, in a few words." : field === "allowed" ? "Confirm that you may test this website." : "Check the website address.", 400);
+    return problem(field === "crowd" ? "Choose 5, 10, 25, 50 or 100 visitors." : field === "goal" ? "Say what visitors should try to do, in a few words." : field === "allowed" ? "Confirm that you may test this website." : "Check the website address.", 400);
   }
   let url: URL;
   try {

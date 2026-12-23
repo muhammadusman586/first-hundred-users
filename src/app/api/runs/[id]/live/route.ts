@@ -12,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     async start(out) {
       const send = (line: string) => { try { out.enqueue(text.encode(line)); } catch { stop(); } };
       const quiet = setInterval(() => send(": still here\n\n"), 20_000);
-      const unlisten = await listen((run) => { if (run === id) send("data: changed\n\n"); });
+      const unlisten = await listen((run) => { if (!run || run === id) send("data: changed\n\n"); });
       stop = () => { clearInterval(quiet); unlisten(); };
       if (request.signal.aborted) return stop();
       request.signal.addEventListener("abort", () => { stop(); try { out.close(); } catch {} });

@@ -39,7 +39,8 @@ export function sameSite(home: URL, other: URL) {
 
 export function readUrl(text: string) {
   const trimmed = text.trim();
-  const url = new URL(/^[a-z]+:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  const protocol = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed) ? "http" : "https";
+  const url = new URL(/^[a-z]+:\/\//i.test(trimmed) ? trimmed : `${protocol}://${trimmed}`);
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Not a web address");
   return url;
 }

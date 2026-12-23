@@ -11,8 +11,11 @@ async function connect() {
   client.on("error", () => { box.fhuLine = undefined; void client.end().catch(() => {}); setTimeout(() => { if (ears.size) void open().catch(() => {}); }, 1000); });
   await client.connect();
   await client.query("listen runs");
+  ears.forEach((ear) => ear(""));
 }
-const open = () => (box.fhuLine ??= connect().catch((error) => { box.fhuLine = undefined; throw error; }));
+const open = () => (box.fhuLine ??= connect().catch((error) => { box.fhuLine = undefined;
+  setTimeout(() => { if (ears.size) void open().catch(() => {}); }, 1000).unref();
+  throw error; }));
 
 export async function listen(ear: Ear) {
   ears.add(ear);
