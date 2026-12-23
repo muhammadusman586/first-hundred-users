@@ -73,3 +73,12 @@ test("a snag affecting all three keyboard visitors ranks above individual final 
   groups.push({ title: "Keyboard", why: "", fix: "", snags: keys.map(k => k.id) });
   expect(weigh(groups, [...keys, ...later], visits)[0]).toMatchObject({ title: "Keyboard", visitors: 3, stopped: 0 });
 });
+
+test("a rebound host cannot read results, live updates or screenshots", async () => {
+  const run = await import("@/app/api/runs/[id]/route");
+  const live = await import("@/app/api/runs/[id]/live/route");
+  const shot = await import("@/app/api/shots/[visit]/[n]/route");
+  const request = new Request("http://example.com:3051");
+  const params = Promise.resolve({ id: "bad", visit: "bad", n: "1" });
+  for (const route of [run, live, shot]) expect((await route.GET(request, { params })).status).toBe(403);
+});

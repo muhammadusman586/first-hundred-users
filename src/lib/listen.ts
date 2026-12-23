@@ -5,17 +5,28 @@ type Ear = (runId: string) => void;
 const box = globalThis as unknown as { fhuEars?: Set<Ear>; fhuLine?: Promise<void> };
 const ears = (box.fhuEars ??= new Set());
 
+function reconnect() {
+  box.fhuLine = undefined;
+  setTimeout(() => { if (ears.size) void open().catch(() => {}); }, 1000).unref();
+}
+
 async function connect() {
   const client = new pg.Client({ connectionString: databaseUrl() });
   client.on("notification", (note) => ears.forEach((ear) => ear(note.payload ?? "")));
-  client.on("error", () => { box.fhuLine = undefined; void client.end().catch(() => {}); setTimeout(() => { if (ears.size) void open().catch(() => {}); }, 1000); });
-  await client.connect();
-  await client.query("listen runs");
+  client.once("error", () => {
+    void client.end().catch(() => {});
+    reconnect();
+  });
+  try {
+    await client.connect();
+    await client.query("listen runs");
+  } catch (error) {
+    await client.end().catch(() => {});
+    throw error;
+  }
   ears.forEach((ear) => ear(""));
 }
-const open = () => (box.fhuLine ??= connect().catch((error) => { box.fhuLine = undefined;
-  setTimeout(() => { if (ears.size) void open().catch(() => {}); }, 1000).unref();
-  throw error; }));
+const open = () => (box.fhuLine ??= connect().catch(reconnect));
 
 export async function listen(ear: Ear) {
   ears.add(ear);

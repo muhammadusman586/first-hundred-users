@@ -18,7 +18,7 @@ export async function snapshot(id: string): Promise<Snapshot | undefined> {
       from jsonb_array_elements(i.evidence) with ordinality as e(item, position)
       left join visits v on v.run_id = i.run_id and v.id = (e.item->>'visit')::uuid
       left join steps s on s.visit_id = v.id and s.n = (e.item->>'n')::int
-    ) , '[]'::jsonb) as evidence from issues i where run_id = $1 order by rank`, [id]),
+    ), '[]'::jsonb) as evidence from issues i where run_id = $1 order by rank`, [id]),
   ]);
   return run && { run, seats, pages, issues };
 }
