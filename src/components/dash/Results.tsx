@@ -218,7 +218,11 @@ export function VisitTable({ trips }: { trips: Trip[] }) {
       </div>
       <ul className="divide-y divide-line">
         {trips.map((t) => {
-          const state = states[t.status];
+          const state =
+            t.status === "visiting" &&
+            !t.guests.some((g) => ["waiting", "visiting"].includes(g.status))
+              ? { label: "Wrapping up", mood: "brand" as const, live: false }
+              : states[t.status];
           return (
             <li key={t.id}>
               <Link
