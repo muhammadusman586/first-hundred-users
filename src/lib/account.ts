@@ -1,4 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import { allowed } from "./hosted";
 import { problem } from "./http";
 
 export function localTestAccount() {
@@ -12,14 +14,19 @@ export function localTestAccount() {
 }
 
 export async function account(read: () => Promise<{ userId: string | null }> = auth) {
-  return localTestAccount() ?? (await read()).userId;
+  const user = localTestAccount();
+  if (user) return user;
+  const { userId } = await read();
+  return userId && allowed(userId) ? userId : null;
 }
 
 export async function requireAccount() {
   const user = localTestAccount();
   if (user) return user;
   const session = await auth();
-  return session.userId ?? session.redirectToSignIn();
+  if (!session.userId) return session.redirectToSignIn();
+  return allowed(session.userId) ? session.userId : redirect("/not-open");
 }
 
 export const unauthorized = () => problem("Please sign in.", 401);
+export const notOpen = () => problem("First Hundred Users is not open to this account yet.", 403);

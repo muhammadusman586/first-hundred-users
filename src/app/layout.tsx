@@ -11,7 +11,11 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("http://127.0.0.1:3050"),
+  metadataBase: new URL(
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://127.0.0.1:3050",
+  ),
   title: { default: "First Hundred Users", template: "%s | First Hundred Users" },
   description: "AI visitors try your website and show you where they got stuck.",
 };

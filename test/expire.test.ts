@@ -1,6 +1,6 @@
 import { seedKey } from "./key-fixture";
 import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createElement } from "react";
@@ -21,6 +21,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const owner = "user_test";
 const made = new Set<string>();
 const folder = (id: string) => path.join(process.cwd(), "data", "runs", id);
+async function onDisk(id: string, visit: string, text: string) {
+  await mkdir(path.join(folder(id), visit), { recursive: true });
+  await writeFile(shotPath(id, visit, 1), text);
+}
+const saved = async (visit: string) =>
+  (await rows("select 1 from shots where visit_id = $1", [visit])).length;
 
 async function finished(age: string, status = "done") {
   const { id } = await startRun(owner, {
@@ -40,7 +46,8 @@ async function finished(age: string, status = "done") {
     "insert into steps (visit_id, n, page, title, thought, patience, action) values ($1, 1, '/', 'Shop', 'Where is the price?', 3, 'click')",
     [seat.id],
   );
-  await saveShot(id, seat.id, 1, Buffer.from("picture"));
+  await saveShot(seat.id, 1, Buffer.from("picture"));
+  await onDisk(id, seat.id, "earlier picture");
   return { id, seat, visit: seat.id, file: shotPath(id, seat.id, 1) };
 }
 const marks = async (id: string) =>
@@ -71,7 +78,7 @@ test("visits from before this change are never cleaned up, however old", async (
     [owner],
   );
   made.add(old.id);
-  await saveShot(old.id, old.id, 1, Buffer.from("old"));
+  await onDisk(old.id, old.id, "old");
   await db().query(await readFile("db/schema.sql", "utf8"));
   await expireShots();
   expect(await readFile(shotPath(old.id, old.id, 1), "utf8")).toBe("old");
@@ -131,6 +138,7 @@ test("pictures go after 14 days and the written results stay", async () => {
   expect(existsSync(folder(due.id))).toBe(false);
   expect(existsSync(early.file)).toBe(true);
   expect(existsSync(busy.file)).toBe(true);
+  expect(await Promise.all([due, early, busy].map((run) => saved(run.visit)))).toEqual([0, 1, 1]);
   expect((await marks(early.id)).shots_deleted_at).toBeNull();
   const kept = await replay(owner, due.id, due.visit);
   expect(kept?.visit).toMatchObject({ ending: "Stuck", shots_gone: true });

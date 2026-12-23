@@ -27,6 +27,7 @@ export async function claim(): Promise<Job | undefined> {
     ) returning *`);
   if (!found) return;
   await db().query("delete from steps where visit_id = $1", [found.id]);
+  await db().query("delete from shots where visit_id = $1", [found.id]);
   const [run] = await rows<OwnedRun>("select * from runs where id = $1", [found.run_id]);
   await tell(run.id);
   return { ...found, run };
@@ -78,7 +79,7 @@ export async function walk(enter: Enter, job: Job, signal?: AbortSignal) {
               await client.query("rollback");
               return false;
             }
-            await saveShot(run.id, job.id, s.n, image);
+            await saveShot(job.id, s.n, image, client);
             await client.query(
               "insert into steps (visit_id, n, page, title, thought, patience, action, target, box, snag, snag_kind) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
               [

@@ -1,5 +1,4 @@
 import { seedKey } from "./key-fixture";
-import { existsSync } from "node:fs";
 import type { Server } from "node:http";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -11,7 +10,7 @@ import { inside, launch } from "@/lib/browser";
 import { db, rows } from "@/lib/db";
 import { listen } from "@/lib/listen";
 import { startRun } from "@/lib/runs";
-import { dropShots, shotPath } from "@/lib/shots";
+import { dropShots } from "@/lib/shots";
 import { claim, walk, wrapUp } from "@/worker/crowd";
 import { create, fake } from "./lens-fake";
 
@@ -29,6 +28,8 @@ const port = Number(process.env.TEST_PORT ?? 3091) + 60;
 const url = `http://127.0.0.1:${port}`;
 const goal = "Order one box of mangoes to be delivered to your home.";
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const shots = async (visit: string) =>
+  (await rows("select 1 from shots where visit_id = $1", [visit])).length;
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
 const ask = (path: string, method: string, headers: Record<string, string> = {}, body?: unknown) =>
   new Request(`http://localhost:3050${path}`, {
@@ -74,14 +75,14 @@ test("a visit can be stopped and then deleted, and its screenshots go with it", 
   await until(
     async () => (await rows("select 1 from steps where visit_id = $1", [job.id])).length > 0,
   );
-  expect(existsSync(shotPath(run.id, job.id, 1))).toBe(true);
+  expect(await shots(job.id)).toBeGreaterThan(0);
   expect((await stopRun(ask(`/api/runs/${run.id}/stop`, "POST"), context(run.id))).status).toBe(
     204,
   );
   await walking;
   await wrapUp();
   expect((await DELETE(ask(`/api/runs/${run.id}`, "DELETE"), context(run.id))).status).toBe(204);
-  expect(existsSync(shotPath(run.id, job.id, 1))).toBe(false);
+  expect(await shots(job.id)).toBe(0);
 });
 
 test("deleting a stopped visit while a visitor is mid-step leaves no screenshots behind", async () => {
@@ -94,9 +95,9 @@ test("deleting a stopped visit while a visitor is mid-step leaves no screenshots
   await wrapUp();
   expect((await DELETE(ask(`/api/runs/${run.id}`, "DELETE"), context(run.id))).status).toBe(204);
   await walking;
-  const left = existsSync(shotPath(run.id, job.id, 2));
+  const left = await shots(job.id);
   await dropShots(run.id);
-  expect(left).toBe(false);
+  expect(left).toBe(0);
 });
 
 test("a visitor sent home records nothing more", async () => {

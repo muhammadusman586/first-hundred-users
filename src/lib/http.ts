@@ -1,3 +1,5 @@
+import { ownHosts } from "./hosted";
+
 export const problem = (message: string, status: number) =>
   Response.json({ error: message }, { status });
 export const isId = (id: string) =>
@@ -8,7 +10,8 @@ export function fromOutside(request: Request) {
   const url = new URL(request.url);
   const host = (request.headers.get("host") ?? url.host).toLowerCase();
   const origin = request.headers.get("origin");
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?$/.test(host)) return true;
+  const near = /^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?$/.test(host);
+  if (!near && !ownHosts().includes(host)) return true;
   if (origin !== null && origin !== url.protocol + "//" + host) return true;
   return site !== null && site !== "same-origin" && site !== "none";
 }

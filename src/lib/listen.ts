@@ -1,5 +1,5 @@
 import pg from "pg";
-import { databaseUrl } from "./db";
+import { connectionString } from "./db";
 
 type Ear = (runId: string) => void;
 const box = globalThis as unknown as { fhuEars?: Set<Ear>; fhuLine?: Promise<void> };
@@ -13,7 +13,7 @@ function reconnect() {
 }
 
 async function connect() {
-  const client = new pg.Client({ connectionString: databaseUrl() });
+  const client = new pg.Client({ connectionString: connectionString(true) });
   client.on("notification", (note) => ears.forEach((ear) => ear(note.payload ?? "")));
   client.once("error", () => {
     void client.end().catch(() => {});

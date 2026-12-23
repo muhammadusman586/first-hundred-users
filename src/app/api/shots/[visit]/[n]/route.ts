@@ -1,9 +1,8 @@
 import { account, unauthorized } from "@/lib/account";
-import { readFile } from "node:fs/promises";
 import { rows } from "@/lib/db";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { shotDays } from "@/lib/policy";
-import { shotPath } from "@/lib/shots";
+import { readShot } from "@/lib/shots";
 
 export async function GET(
   request: Request,
@@ -20,8 +19,7 @@ export async function GET(
   );
   if (found?.gone)
     return problem(`Screenshots are deleted ${shotDays} days after a visit ends.`, 410);
-  const image =
-    found && (await readFile(shotPath(found.run_id, visit, Number(n))).catch(() => null));
+  const image = found && (await readShot(found.run_id, visit, Number(n)));
   if (!image) return problem("Not found", 404);
   return new Response(new Uint8Array(image), {
     headers: {

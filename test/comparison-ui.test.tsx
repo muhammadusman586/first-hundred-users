@@ -37,6 +37,7 @@ const data: Snapshot = {
   })),
   pages: [],
   issues: [],
+  away: false,
 };
 
 test("empty comparisons distinguish unfinished visitors and give a way back", () => {

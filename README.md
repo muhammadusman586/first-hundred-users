@@ -31,7 +31,7 @@ Generate `KEY_SECRET` with `openssl rand -hex 32` and set the same private value
 
 Open http://127.0.0.1:3050/app and sign in to start a visit. The landing page at `/` stays public.
 
-When upgrading, run `pnpm db:setup` on the intended database. Existing visits stay hidden until you run `pnpm claim user_...` with the verified Clerk user ID. This assigns **all** unowned visits to one account. It leaves previously assigned visits alone.
+When upgrading, run `pnpm db:setup` on the intended database, then restart the web app and worker. Existing visits stay hidden until you run `pnpm claim user_...` with the verified Clerk user ID. This assigns **all** unowned visits to one account. It leaves previously assigned visits alone.
 
 To try it without a website of your own, run `pnpm practice-site` and send visitors to `http://127.0.0.1:3061`, a mango shop with ten planted problems.
 
@@ -54,4 +54,4 @@ Visitor traffic goes through a filter that refuses private network addresses. Un
 ## Limits
 
 - AI visitors are not a sample of your real customers. "4 of 10 gave up" is a lead to check, not a forecast.
-- The API accepts local hosts only. Keep the app on your own computer.
+- A local copy accepts requests from your own computer only. The hosted copy is open to listed people only. See [docs/hosting.md](docs/hosting.md).

@@ -77,4 +77,17 @@ create table if not exists api_keys (
 );
 alter table runs add column if not exists grouping_attempts integer not null default 0;
 alter table runs add column if not exists stop_reason text;
+
+create table if not exists shots (
+  visit_id uuid not null references visits on delete cascade,
+  n int not null,
+  image bytea not null,
+  primary key (visit_id, n)
+);
+alter table shots alter column image set storage external;
+
+create table if not exists worker_seen (
+  id boolean primary key default true check (id),
+  at timestamptz not null default now()
+);
 alter table visits add column if not exists failure_reason text;

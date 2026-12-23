@@ -53,7 +53,7 @@ async function seed(owner: string) {
       [id, owner, JSON.stringify([{ visit, n: 1 }])],
     )
   ).rows[0].id as string;
-  await saveShot(id, visit, 1, Buffer.from(owner));
+  await saveShot(visit, 1, Buffer.from(owner));
   const next = await repeatRun(owner, id);
   await db().query("update runs set status='done' where id=$1", [next.id]);
   return { owner, id, visit, issue, next: next.id };

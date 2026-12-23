@@ -46,7 +46,7 @@ const moods = {
 
 export function Crowd({ first }: { first: Snapshot }) {
   const {
-    data: { run, seats, pages, issues, pair },
+    data: { run, seats, pages, issues, pair, away },
     live,
     lost,
   } = useRun(first);
@@ -206,6 +206,12 @@ export function Crowd({ first }: { first: Snapshot }) {
       {lost && live && (
         <p role="status" className="mt-4 text-sm text-ok">
           Lost touch with the visitors. Trying again.
+        </p>
+      )}
+      {away && live && !lost && (
+        <p role="status" className="mt-4 text-sm text-ok">
+          Visitors are offline right now. Your visit will{" "}
+          {inside + reached + left ? "carry on" : "start"} when they are back.
         </p>
       )}
     </>
