@@ -63,6 +63,38 @@ const overflow = (context: BrowserContext, url: string) =>
     return wide;
   });
 
+test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
+  "the first visit guide fits a phone and opens Settings and New visit from the keyboard",
+  async () => {
+    const context = await make(390);
+    const page = await context.newPage();
+    const guide = page.getByRole("region", { name: "Your first visit" });
+    try {
+      await fetch(app + "/api/key", { method: "DELETE" });
+      await page.goto(app + "/app");
+      await guide.waitFor();
+      expect(await guide.getByRole("listitem").count()).toBe(3);
+      for (const theme of ["Light", "Dark"]) {
+        await page.getByRole("button", { name: theme, exact: true }).click();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      }
+      const link = guide.getByRole("link", { name: "Open Settings" });
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await link.press("Enter");
+      await page.waitForURL(app + "/app/settings");
+      const input = page.locator("input[type=password]");
+      await input.fill("synthetic-browser-1234");
+      await input.press("Enter");
+      await page.getByText(/••••1234/).waitFor();
+      await page.goto(app + "/app");
+      await guide.getByRole("link", { name: "New visit" }).press("Enter");
+      await page.waitForURL(app + "/app/new");
+    } finally {
+      await context.close();
+    }
+  },
+);
+
 test.skipIf(!up)(
   "the landing page, the start page and a visit page fit a small phone",
   async () => {
