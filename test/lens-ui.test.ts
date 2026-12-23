@@ -50,6 +50,9 @@ test.skipIf(!up)("the home page and a visit page fit a small phone", async () =>
     const { left, right } = link.getBoundingClientRect();
     return [left, right];
   })).toEqual([16, 359]);
+  expect(await page.locator('input[name=crowd]:checked').inputValue()).toBe("5");
+  await page.getByText(/AI spending limit .*1\.00/).waitFor();
+  await page.locator("label").filter({ has: page.locator('input[name=crowd][value="10"]') }).click();
   await page.getByText(/AI spending limit .*1\.20/).waitFor();
   await phone.close();
   await fetch(`${app}/api/runs/${id}/stop`, { method: "POST" });

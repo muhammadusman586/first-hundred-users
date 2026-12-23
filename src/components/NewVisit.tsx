@@ -15,7 +15,7 @@ const box = "mt-0.5 size-5 shrink-0 accent-brand";
 
 export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
   const router = useRouter();
-  const [size, setSize] = useState<number>(10);
+  const [size, setSize] = useState<number>(5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const crowd = useMemo(() => makeCrowd(size), [size]);
