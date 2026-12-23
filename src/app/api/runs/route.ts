@@ -16,7 +16,16 @@ export async function POST(request: Request) {
   const input = Input.safeParse(await request.json().catch(() => null));
   if (!input.success) {
     const field = input.error.issues[0]?.path[0];
-    return problem(field === "crowd" ? "Choose 5, 10, 25, 50 or 100 visitors." : field === "goal" ? "Say what visitors should try to do, in a few words." : field === "allowed" ? "Confirm that you may test this website." : "Check the website address.", 400);
+    return problem(
+      field === "crowd"
+        ? "Choose 5, 10, 25, 50 or 100 visitors."
+        : field === "goal"
+          ? "Say what visitors should try to do, in a few words."
+          : field === "allowed"
+            ? "Confirm that you may test this website."
+            : "Check the website address.",
+      400,
+    );
   }
   let url: URL;
   try {
@@ -24,7 +33,11 @@ export async function POST(request: Request) {
   } catch {
     return problem("That is not a website address. Try something like example.com.", 400);
   }
-  if (!(await isPublic(url))) return problem("Visitors can't reach that address. It has to be a website on the public internet.", 400);
+  if (!(await isPublic(url)))
+    return problem(
+      "Visitors can't reach that address. It has to be a website on the public internet.",
+      400,
+    );
   const run = await startRun({ ...input.data, url: url.href });
   return Response.json({ id: run.id }, { status: 201 });
 }

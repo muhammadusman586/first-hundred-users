@@ -7,17 +7,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const url = new URL(request.url);
   const data = isId(id) ? await snapshot(id) : undefined;
-  const issue = data?.issues.find(i => i.id === url.searchParams.get("issue"));
-  const point = issue?.evidence.find(e => e.visit === url.searchParams.get("visit"));
+  const issue = data?.issues.find((i) => i.id === url.searchParams.get("issue"));
+  const point = issue?.evidence.find((e) => e.visit === url.searchParams.get("visit"));
   if (!data || !issue || !point) return problem("Problem not found.", 404);
   const record = await replay(id, point.visit);
-  const steps = record?.steps.filter(s => s.n <= point.n);
-  if (!record || !steps?.length || steps.at(-1)?.n !== point.n) return problem("Replay not found.", 404);
-  const affected = new Set(issue.evidence.map(e => e.visit));
-  const people = data.seats.filter(s => affected.has(s.id)).map(s => s.persona);
+  const steps = record?.steps.filter((s) => s.n <= point.n);
+  if (!record || !steps?.length || steps.at(-1)?.n !== point.n)
+    return problem("Replay not found.", 404);
+  const affected = new Set(issue.evidence.map((e) => e.visit));
+  const people = data.seats.filter((s) => affected.has(s.id)).map((s) => s.persona);
   const host = request.headers.get("host") ?? url.host;
   const address = `${url.protocol}//${host}/run/${id}/visitor/${point.visit}?step=${point.n}&issue=${issue.rank}`;
-  return new Response(bugReport(data.run, issue, people, record.visit.persona.name, steps, address), {
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-  });
+  return new Response(
+    bugReport(data.run, issue, people, record.visit.persona.name, steps, address),
+    {
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    },
+  );
 }

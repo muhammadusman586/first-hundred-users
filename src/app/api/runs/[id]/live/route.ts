@@ -11,15 +11,33 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   let stop = () => {};
   const body = new ReadableStream({
     async start(out) {
-      const send = (line: string) => { try { out.enqueue(text.encode(line)); } catch { stop(); } };
+      const send = (line: string) => {
+        try {
+          out.enqueue(text.encode(line));
+        } catch {
+          stop();
+        }
+      };
       const quiet = setInterval(() => send(": still here\n\n"), 20_000);
-      const unlisten = await listen((run) => { if (!run || run === id) send("data: changed\n\n"); });
-      stop = () => { clearInterval(quiet); unlisten(); };
+      const unlisten = await listen((run) => {
+        if (!run || run === id) send("data: changed\n\n");
+      });
+      stop = () => {
+        clearInterval(quiet);
+        unlisten();
+      };
       if (request.signal.aborted) return stop();
-      request.signal.addEventListener("abort", () => { stop(); try { out.close(); } catch {} });
+      request.signal.addEventListener("abort", () => {
+        stop();
+        try {
+          out.close();
+        } catch {}
+      });
       send("data: ready\n\n");
     },
     cancel: () => stop(),
   });
-  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store, no-transform" } });
+  return new Response(body, {
+    headers: { "content-type": "text/event-stream", "cache-control": "no-store, no-transform" },
+  });
 }
