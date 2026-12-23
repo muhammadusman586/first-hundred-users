@@ -5,10 +5,13 @@ import type { Browser } from "playwright";
 
 const needed = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TZ"];
 
-export const browserEnv = () =>
+const pick = (names: string[]) =>
   Object.fromEntries(
-    needed.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])),
+    names.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])),
   );
+
+export const browserEnv = () => pick(needed);
+export const visitorEnv = () => pick([...needed, "PLAYWRIGHT_BROWSERS_PATH", "PRACTICE_HOSTS"]);
 
 export async function processes(browser: Browser) {
   const wire = await browser.newBrowserCDPSession();

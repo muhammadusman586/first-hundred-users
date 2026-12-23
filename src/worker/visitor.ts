@@ -1,8 +1,8 @@
-import { launch } from "../lib/browser";
-import { rows } from "../lib/db";
-import { walk } from "./crowd";
+import { launch, Visitor, type Thing } from "../lib/browser";
+import type { Persona } from "../lib/types";
 
 let opening: ReturnType<typeof launch> | undefined;
+let visitor: Visitor;
 let closing = false;
 
 async function close() {
@@ -15,21 +15,32 @@ async function close() {
 
 for (const signal of ["disconnect", "SIGINT", "SIGTERM"] as const) process.once(signal, close);
 
-process.once("message", async (job: Parameters<typeof walk>[1]) => {
-  opening = launch();
-  const browser = await opening;
-  if (closing) return;
-  const guard = setInterval(async () => {
-    const active = await rows(
-      "select 1 from visits where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
-      [job.id, job.attempts],
-    ).catch(() => undefined);
-    if (active && !active.length) void close();
-  }, 1000);
+const moves = {
+  launch: async () => {
+    await (opening = launch());
+  },
+  enter: async (home: string, who: Persona, maySubmit: boolean) => {
+    visitor = await Visitor.enter(await opening!, new URL(home), who, maySubmit);
+  },
+  open: () => visitor.open(),
+  look: () => visitor.look(),
+  act: (kind: string, thing: Thing | undefined, text: string) => visitor.act(kind, thing, text),
+  leave: () => visitor.leave(),
+};
+
+export type Moves = typeof moves;
+export type Call = {
+  [K in keyof Moves]: { move: K; with: Parameters<Moves[K]> };
+}[keyof Moves];
+
+process.on("message", async (call: Call) => {
+  let value: unknown;
+  let error: string | undefined;
   try {
-    await walk(browser, job);
-  } finally {
-    clearInterval(guard);
-    await close();
+    value = await (moves[call.move] as (...given: unknown[]) => unknown)(...call.with);
+  } catch (reason) {
+    error = reason instanceof Error ? reason.message : String(reason);
   }
+  if (process.connected)
+    process.send!({ value, error, notes: visitor?.takeNotes() ?? [] }, () => {});
 });

@@ -79,18 +79,24 @@ export async function requestWithKey<T>(
 }
 
 export type KeySource =
-  (() => Promise<string>) | { read: () => Promise<string>; active: () => Promise<boolean> };
+  | (() => Promise<string>)
+  | { read: () => Promise<string>; active: () => Promise<boolean>; signal?: AbortSignal };
 
 export class VisitEnded extends Error {}
 
-export async function generate<T>(source: KeySource, send: (client: OpenAI) => Promise<T>) {
+export async function generate<T>(
+  source: KeySource,
+  send: (client: OpenAI, signal?: AbortSignal) => Promise<T>,
+) {
   const load = typeof source === "function" ? source : source.read;
+  const signal = typeof source === "function" ? undefined : source.signal;
   let remaining = 30000;
   for (let n = 0; ; n++) {
     const key = await load();
     try {
-      return await requestWithKey(key, send);
+      return await requestWithKey(key, (client) => send(client, signal));
     } catch (error) {
+      if (signal?.aborted) throw new VisitEnded();
       if (!(error instanceof KeyError) || !error.transient || n >= 2) throw error;
       const delay =
         error.retryAfter ?? Math.min(remaining, Math.ceil((1 + Math.random()) * 3000 * 2 ** n));
