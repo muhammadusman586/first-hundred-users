@@ -1,9 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import Loading from "@/app/run/[id]/compare/loading";
 import { Comparison } from "@/components/Comparison";
+import { VisitAgain } from "@/components/VisitAgain";
 import { makeCrowd } from "@/lib/personas";
 import type { Snapshot } from "@/lib/views";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const data: Snapshot = {
   run: { id: "run", previous_id: null, url: "https://example.com/", goal: "Find delivery", crowd: 2, may_submit: false, status: "done", budget: 1, cost: 0, title: null, problem: null, created_at: "", finished_at: null },
@@ -29,13 +32,34 @@ test("comparison loading is announced before outcomes appear", () => {
 test("uncertain results show both replays, return counts and a disclosure after three links", () => {
   const evidence = Array.from({ length: 20 }, (_, i) => ({ visit: String(i), n: 2 }));
   const before = { id: "a", title: "Missing delivery", page: "/cart", evidence, visitors: 20, rank: 1, why: "", fix: "", stopped: 0 };
-  const candidate = { ...before, id: "b", title: "Costs unclear", evidence: evidence.slice(0, 1), visitors: 1 };
+  const candidate = { ...before, id: "b", title: "Costs unclear", page: "/", evidence: evidence.slice(0, 1), visitors: 1 };
   const uncertain = [{ before, candidates: [candidate], coverage: { returned: 12, affected: 20 } }];
   const html = renderToStaticMarkup(<Comparison before={{ ...data, issues: [before] }} after={{ ...data, run: { ...data.run, id: "new" } }} groups={{ gone: [], new: [], still: [], unreached: [], uncertain }} changed={[]} />);
   expect(html).toContain("12 of 20 affected visitors");
   expect(html).toContain("Costs unclear");
+  expect(html).toContain("Front page");
   expect(html).toContain("+17 more");
   expect(html.split("<details")[0].match(/step=2/g)).toHaveLength(3);
   expect(html).toContain("/run/run/visitor/19?step=2");
   expect(html).toContain("/run/new/visitor/0?step=2");
+});
+
+test("repeat actions show the spending limit and form permission before a visit", () => {
+  const first = renderToStaticMarkup(<VisitAgain run={data.run} />);
+  expect(first).toContain("Visit again");
+  expect(first).toContain("Same 2 visitors · $1.00 AI limit · No forms sent");
+  expect(first).not.toContain("Compare visits");
+  const repeat = renderToStaticMarkup(<VisitAgain run={{ ...data.run, previous_id: "old", may_submit: true }} />);
+  expect(repeat).toContain("Forms may be sent again");
+  expect(repeat).toContain('href="/run/run/compare"');
+});
+
+test("changed outcomes link each visitor to the correct replay", () => {
+  const before = { ...data.seats[0], steps: 2 };
+  const after = { ...before, id: "repeat", status: "left" as const };
+  const html = renderToStaticMarkup(<Comparison before={data} after={{ ...data, run: { ...data.run, id: "new" }, seats: [after, data.seats[1]] }} groups={{ gone: [], new: [], still: [], unreached: [], uncertain: [] }} changed={[{ before, after }]} />);
+  expect(html).toContain(before.persona.name);
+  expect(html).toContain('href="/run/run/visitor/0"');
+  expect(html).toContain('href="/run/new/visitor/repeat"');
+  expect(html).toContain("Gave up");
 });
