@@ -4,6 +4,7 @@ import type { Browser } from "playwright";
 import { db, rows, tell } from "../lib/db";
 import { findIssues } from "../lib/findings";
 import { isPublic, readUrl } from "../lib/guard";
+import { limitNote } from "../lib/policy";
 import { saveShot } from "../lib/shots";
 import type { Issue, Run, Step, Visit } from "../lib/types";
 import { visit } from "../lib/visit";
@@ -166,10 +167,7 @@ export async function wrapUp() {
     const visits = await rows<Visit>("select * from visits where run_id = $1 order by seat", [
       run.id,
     ]);
-    const full =
-      run.cost >= run.budget
-        ? `Stopped early at this visit's $${run.budget.toFixed(2)} AI limit.`
-        : null;
+    const full = run.cost >= run.budget ? limitNote(run.budget) : null;
     if (visits.every((v) => v.status === "stopped" && !v.last_page)) {
       await db().query(
         "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { db, rows } from "./db";
-import { visitBudget } from "./policy";
+import { limitNote, visitBudget } from "./policy";
 import { makeCrowd } from "./personas";
 import type { Run } from "./types";
 
@@ -68,4 +68,43 @@ export async function repeatRun(owner: string, id: string) {
     [id, owner],
   );
   return run;
+}
+
+export async function stopRun(owner: string, id: string) {
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    const {
+      rows: [run],
+    } = await client.query<Run>(
+      "select * from runs where id = $1 and owner_id = $2 and status = 'visiting' for update",
+      [id, owner],
+    );
+    if (!run) {
+      await client.query("rollback");
+      return false;
+    }
+    await client.query(
+      "update visits set status = 'stopped', lease_until = null where run_id = $1 and status in ('waiting', 'visiting')",
+      [id],
+    );
+    const {
+      rows: [seen],
+    } = await client.query<{ inside: boolean }>(
+      "select bool_or(last_page is not null) as inside from visits where run_id = $1",
+      [id],
+    );
+    if (!seen?.inside)
+      await client.query(
+        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1",
+        [id, run.cost >= run.budget ? limitNote(run.budget) : null],
+      );
+    await client.query("commit");
+    return true;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
