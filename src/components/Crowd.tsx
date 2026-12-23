@@ -6,6 +6,7 @@ import type { Seat, Snapshot } from "@/lib/views";
 import { Issues } from "./Issues";
 import { Person } from "./Person";
 import { useRun } from "./useRun";
+import { VisitAgain } from "./VisitAgain";
 
 const doing = { waiting: "waiting outside", visiting: "looking around", reached: "got there", left: "gave up", failed: "could not open the site", stopped: "sent home" };
 export const pageName = (path: string) => (path === "/" ? "Front page" : path);
@@ -95,6 +96,7 @@ export function Crowd({ first }: { first: Snapshot }) {
           {!live && <button onClick={remove} disabled={busy} className="rounded-lg border border-line bg-white px-4 py-2 font-semibold hover:border-ink disabled:opacity-50">Delete</button>}
         </div>
       </div>
+      {run.status === "done" && <VisitAgain run={run} />}
       {lost && live && <p role="status" className="mt-4 text-stuck">Lost touch with the crowd. Trying again.</p>}
       {run.problem && <p role="alert" className="mt-4 rounded-lg bg-stuck-pale px-4 py-3 text-stuck">{run.problem}</p>}
 

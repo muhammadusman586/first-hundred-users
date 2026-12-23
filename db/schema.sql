@@ -56,3 +56,6 @@ create table if not exists issues (
   visitors int not null,
   stopped int not null
 );
+alter table runs add column if not exists previous_id uuid references runs(id) on delete set null;
+create index if not exists runs_previous on runs (previous_id);
+alter table issues add column if not exists suggested_rank int;

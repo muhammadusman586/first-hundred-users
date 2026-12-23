@@ -19,3 +19,21 @@ export async function startRun(input: { url: string; goal: string; crowd: number
 }
 
 export const getRun = async (id: string) => (await rows<Run>("select * from runs where id = $1", [id]))[0];
+
+export async function repeatRun(id: string) {
+  const [run] = await rows<Run>(`
+    with original as (
+      select * from runs where id = $1 and status = 'done' for share
+    ), next_run as (
+      insert into runs (previous_id, url, goal, crowd, may_submit, budget)
+      select id, url, goal, crowd, may_submit, budget from original
+      where (select array_agg(seat order by seat) from visits where run_id = original.id)
+          = array(select generate_series(1, original.crowd))
+      returning *
+    ), new_visits as (
+      insert into visits (run_id, seat, persona)
+      select r.id, v.seat, v.persona from next_run r join visits v on v.run_id = r.previous_id
+    )
+    select * from next_run`, [id]);
+  return run;
+}

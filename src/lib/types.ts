@@ -16,7 +16,7 @@ export type VisitStatus = "waiting" | "visiting" | "reached" | "left" | "failed"
 export type Box = { x: number; y: number; w: number; h: number; vw: number; vh: number };
 
 export type Run = {
-  id: string; url: string; goal: string; crowd: number; may_submit: boolean; status: RunStatus;
+  id: string; previous_id: string | null; url: string; goal: string; crowd: number; may_submit: boolean; status: RunStatus;
   budget: number; cost: number; title: string | null; problem: string | null; created_at: string; finished_at: string | null;
 };
 export type Visit = {
@@ -29,6 +29,6 @@ export type Step = {
 };
 export type Evidence = { visit: string; n: number };
 export type Issue = {
-  id: string; rank: number; title: string; why: string; fix: string; page: string; evidence: Evidence[];
+  id: string; rank: number; suggested_rank?: number | null; title: string; why: string; fix: string; page: string; evidence: Evidence[];
   visitors: number; stopped: number;
 };

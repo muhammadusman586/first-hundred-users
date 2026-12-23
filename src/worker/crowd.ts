@@ -3,7 +3,7 @@ import { db, rows, tell } from "../lib/db";
 import { findIssues } from "../lib/findings";
 import { isPublic, readUrl } from "../lib/guard";
 import { saveShot } from "../lib/shots";
-import type { Run, Step, Visit } from "../lib/types";
+import type { Issue, Run, Step, Visit } from "../lib/types";
 import { visit } from "../lib/visit";
 
 const LEASE = "90 seconds";
@@ -77,12 +77,13 @@ export async function wrapUp() {
     }
     if (visits.every((v) => ["failed", "stopped"].includes(v.status) && !v.last_page)) throw new Error(visits.find((v) => v.ending)?.ending ?? "No visitor could open the site");
     const steps = await rows<Step>("select s.* from steps s join visits v on v.id = s.visit_id where v.run_id = $1 order by v.seat, s.n", [run.id]);
-    const { issues, cost } = await findIssues(run.goal, visits, steps);
+    const previous = run.previous_id ? await rows<Issue>("select * from issues where run_id = $1 order by rank", [run.previous_id]) : [];
+    const { issues, cost } = await findIssues(run.goal, visits, steps, previous);
     const client = await db().connect();
     try {
       await client.query("begin");
       await client.query("delete from issues where run_id = $1", [run.id]);
-      for (const [i, x] of issues.entries()) await client.query("insert into issues (run_id, rank, title, why, fix, page, evidence, visitors, stopped) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [run.id, i + 1, x.title, x.why, x.fix, x.page, JSON.stringify(x.evidence), x.visitors, x.stopped]);
+      for (const [i, x] of issues.entries()) await client.query("insert into issues (run_id, rank, title, why, fix, page, evidence, visitors, stopped, suggested_rank) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [run.id, i + 1, x.title, x.why, x.fix, x.page, JSON.stringify(x.evidence), x.visitors, x.stopped, x.suggested_rank]);
       await client.query("update runs set status = 'done', cost = cost + $2, problem = $3, finished_at = now(), lease_until = null where id = $1", [run.id, cost, full]);
       await client.query("commit");
     } catch (error) {

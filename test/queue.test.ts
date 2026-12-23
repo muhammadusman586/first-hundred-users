@@ -1,7 +1,11 @@
-import { afterAll, beforeEach, expect, test } from "vitest";
+import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { db, rows } from "@/lib/db";
-import { startRun } from "@/lib/runs";
+import { repeatRun, startRun } from "@/lib/runs";
 import { claim, wrapUp } from "@/worker/crowd";
+import { POST } from "@/app/api/runs/[id]/again/route";
+import { comparison, pairSeats } from "@/lib/compare";
+import * as ai from "@/lib/openai";
+import { snapshot } from "@/lib/views";
 
 beforeEach(async () => { await db().query("delete from runs"); });
 afterAll(() => db().end());
@@ -36,4 +40,69 @@ test("nobody new goes in once the money is spent", async () => {
   const [after] = await rows<{ status: string; problem: string }>("select status, problem from runs");
   expect(after.status).toBe("stopped");
   expect(after.problem).toContain("limit");
+});
+
+const send = (id: string, site = "same-origin") => POST(new Request("http://localhost/api/runs/" + id + "/again", {
+  method: "POST", headers: { "sec-fetch-site": site }, body: JSON.stringify({ maySubmit: true, crowd: 100 }),
+}), { params: Promise.resolve({ id }) });
+
+test("repeat rejects outside, invalid, missing, unfinished, private and incomplete runs", async () => {
+  const run = await startRun({ url: "http://127.0.0.1/", goal: "Find fruit", crowd: 5, maySubmit: false });
+  expect((await send(run.id, "cross-site")).status).toBe(403);
+  expect((await send("bad")).status).toBe(404);
+  expect((await send(crypto.randomUUID())).status).toBe(404);
+  expect((await send(run.id)).status).toBe(409);
+  await db().query("update runs set status = 'done'");
+  expect((await send(run.id)).status).toBe(400);
+  await db().query("delete from visits where seat = 3");
+  expect(await repeatRun(run.id)).toBeUndefined();
+  expect(await rows("select id from runs")).toHaveLength(1);
+  expect(await comparison(run.id)).toBeUndefined();
+  expect(await comparison("invalid")).toBeUndefined();
+});
+
+test("repeat copies the stored crowd, permission and limit with fresh visits, even for repeated names", async () => {
+  const run = await startRun({ url: "https://8.8.8.8/", goal: "Find fruit", crowd: 100, maySubmit: true, budget: 9 });
+  await db().query("update runs set status = 'done', cost = 2");
+  await db().query("update visits set status = 'left', persona = jsonb_set(persona, '{age}', '41') where seat = 1");
+  const next = await repeatRun(run.id);
+  expect(next).toMatchObject({ previous_id: run.id, url: run.url, goal: run.goal, crowd: 100, may_submit: true, budget: 9, cost: 0, status: "visiting" });
+  const before = (await snapshot(run.id))!, after = (await snapshot(next.id))!;
+  after.seats.reverse();
+  const pairs = pairSeats(before, after)!;
+  expect(pairs).toHaveLength(100);
+  expect(pairs.every(p => p.before.id !== p.after.id && p.before.seat === p.after.seat && p.after.status === "waiting")).toBe(true);
+  after.seats[0].persona.age++;
+  expect(pairSeats(before, after)).toBeUndefined();
+  expect(await comparison(next.id)).toBeUndefined();
+  await db().query("delete from runs where id = $1", [run.id]);
+  expect((await snapshot(next.id))?.run.previous_id).toBeNull();
+});
+
+test("a stubbed review links recorded evidence across runs and counts each changed seat once", async () => {
+  const run = await startRun({ url: "https://8.8.8.8/", goal: "Find fruit", crowd: 5, maySubmit: false });
+  const ask = vi.spyOn(ai, "ask");
+  try {
+    for (const previousRank of [null, 1]) {
+      await db().query("update visits set status = 'left' where status = 'waiting'");
+      if (previousRank) await db().query("update visits set status = 'reached' where seat = 1 and run_id <> $1", [run.id]);
+      await db().query(`insert into steps (visit_id,n,page,title,thought,patience,action,target,snag,snag_kind)
+        select v.id,1,'/cart','Cart','Oops',2,'click','Checkout','Checkout is covered','blocked'
+        from visits v join runs r on r.id = v.run_id where r.status = 'visiting' and v.seat = 2`);
+      ask.mockResolvedValueOnce({ cost: 0.01, answer: { issues: [{ title: previousRank ? "Cannot pay" : "Overlay blocks checkout", why: "", fix: "", snags: ["s1", "s1", "s99"], previousRank: previousRank ?? 1e12 }] } });
+      await wrapUp();
+      if (!previousRank) expect((await send(run.id)).status).toBe(201);
+    }
+    const [child] = await rows<{ id: string }>("select id from runs where previous_id = $1", [run.id]);
+    const result = (await comparison(child.id))!;
+    expect(result.before.issues[0].suggested_rank).toBeNull();
+    expect(result.after.run).toMatchObject({ crowd: 5, may_submit: false });
+    expect(result.changed).toHaveLength(1);
+    expect(result.changed[0].after.seat).toBe(1);
+    expect(result.groups.still).toHaveLength(1);
+    expect(result.groups.still[0].after).toMatchObject({ visitors: 1, suggested_rank: 1, evidence: [{ visit: result.after.seats[1].id, n: 1 }] });
+    expect(ask).toHaveBeenCalledTimes(2);
+  } finally {
+    ask.mockRestore();
+  }
 });
