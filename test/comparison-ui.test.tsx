@@ -9,13 +9,44 @@ import type { Snapshot } from "@/lib/views";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const data: Snapshot = {
-  run: { id: "run", previous_id: null, url: "https://example.com/", goal: "Find delivery", crowd: 2, may_submit: false, status: "done", budget: 1, cost: 0, title: null, problem: null, created_at: "", finished_at: null },
-  seats: makeCrowd(2).map((persona, i) => ({ id: String(i), seat: i + 1, persona, status: i ? "failed" : "reached", ending: null, last_page: null, steps: 0, thought: null })),
-  pages: [], issues: [],
+  run: {
+    id: "run",
+    previous_id: null,
+    url: "https://example.com/",
+    goal: "Find delivery",
+    crowd: 2,
+    may_submit: false,
+    status: "done",
+    budget: 1,
+    cost: 0,
+    title: null,
+    problem: null,
+    created_at: "",
+    finished_at: null,
+  },
+  seats: makeCrowd(2).map((persona, i) => ({
+    id: String(i),
+    seat: i + 1,
+    persona,
+    status: i ? "failed" : "reached",
+    ending: null,
+    last_page: null,
+    steps: 0,
+    thought: null,
+  })),
+  pages: [],
+  issues: [],
 };
 
 test("empty comparisons distinguish unfinished visitors and give a way back", () => {
-  const html = renderToStaticMarkup(<Comparison before={data} after={data} groups={{ gone: [], new: [], still: [], unreached: [], uncertain: [] }} changed={[]} />);
+  const html = renderToStaticMarkup(
+    <Comparison
+      before={data}
+      after={data}
+      groups={{ gone: [], new: [], still: [], unreached: [], uncertain: [] }}
+      changed={[]}
+    />,
+  );
   expect(html).toContain("1 unfinished and excluded");
   expect(html).toContain("Neither crowd reported a problem");
   expect(html).toContain("Everyone had the same outcome");
@@ -31,10 +62,34 @@ test("comparison loading is announced before outcomes appear", () => {
 
 test("uncertain results show both replays, return counts and a disclosure after three links", () => {
   const evidence = Array.from({ length: 20 }, (_, i) => ({ visit: String(i), n: 2 }));
-  const before = { id: "a", title: "Missing delivery", page: "/cart", evidence, visitors: 20, rank: 1, why: "", fix: "", stopped: 0 };
-  const candidate = { ...before, id: "b", title: "Costs unclear", page: "/", evidence: evidence.slice(0, 1), visitors: 1 };
+  const before = {
+    id: "a",
+    title: "Missing delivery",
+    page: "/cart",
+    evidence,
+    visitors: 20,
+    rank: 1,
+    why: "",
+    fix: "",
+    stopped: 0,
+  };
+  const candidate = {
+    ...before,
+    id: "b",
+    title: "Costs unclear",
+    page: "/",
+    evidence: evidence.slice(0, 1),
+    visitors: 1,
+  };
   const uncertain = [{ before, candidates: [candidate], coverage: { returned: 12, affected: 20 } }];
-  const html = renderToStaticMarkup(<Comparison before={{ ...data, issues: [before] }} after={{ ...data, run: { ...data.run, id: "new" } }} groups={{ gone: [], new: [], still: [], unreached: [], uncertain }} changed={[]} />);
+  const html = renderToStaticMarkup(
+    <Comparison
+      before={{ ...data, issues: [before] }}
+      after={{ ...data, run: { ...data.run, id: "new" } }}
+      groups={{ gone: [], new: [], still: [], unreached: [], uncertain }}
+      changed={[]}
+    />,
+  );
   expect(html).toContain("12 of 20 affected visitors");
   expect(html).toContain("Costs unclear");
   expect(html).toContain("Front page");
@@ -49,7 +104,9 @@ test("repeat actions show the spending limit and form permission before a visit"
   expect(first).toContain("Visit again");
   expect(first).toContain("Same 2 visitors · $1.00 AI limit · No forms sent");
   expect(first).not.toContain("Compare visits");
-  const repeat = renderToStaticMarkup(<VisitAgain run={{ ...data.run, previous_id: "old", may_submit: true }} />);
+  const repeat = renderToStaticMarkup(
+    <VisitAgain run={{ ...data.run, previous_id: "old", may_submit: true }} />,
+  );
   expect(repeat).toContain("Forms may be sent again");
   expect(repeat).toContain('href="/run/run/compare"');
 });
@@ -57,7 +114,14 @@ test("repeat actions show the spending limit and form permission before a visit"
 test("changed outcomes link each visitor to the correct replay", () => {
   const before = { ...data.seats[0], steps: 2 };
   const after = { ...before, id: "repeat", status: "left" as const };
-  const html = renderToStaticMarkup(<Comparison before={data} after={{ ...data, run: { ...data.run, id: "new" }, seats: [after, data.seats[1]] }} groups={{ gone: [], new: [], still: [], unreached: [], uncertain: [] }} changed={[{ before, after }]} />);
+  const html = renderToStaticMarkup(
+    <Comparison
+      before={data}
+      after={{ ...data, run: { ...data.run, id: "new" }, seats: [after, data.seats[1]] }}
+      groups={{ gone: [], new: [], still: [], unreached: [], uncertain: [] }}
+      changed={[{ before, after }]}
+    />,
+  );
   expect(html).toContain(before.persona.name);
   expect(html).toContain('href="/run/run/visitor/0"');
   expect(html).toContain('href="/run/new/visitor/repeat"');

@@ -26,20 +26,29 @@ beforeAll(async () => {
   browser = await launch();
   site = createServer((request, response) => {
     const url = new URL(request.url ?? "/", base);
-    if (url.pathname === "/order") (request.method === "POST" ? posts : gets).push(url.pathname + url.search);
+    if (url.pathname === "/order")
+      (request.method === "POST" ? posts : gets).push(url.pathname + url.search);
     response.setHeader("content-type", "text/html");
     response.end(pages[url.pathname] ?? "<title>Done</title>done");
   }).listen(port, "127.0.0.1");
 });
-afterAll(async () => { await browser.close(); site.close(); });
-beforeEach(() => { posts = []; gets = []; });
+afterAll(async () => {
+  await browser.close();
+  site.close();
+});
+beforeEach(() => {
+  posts = [];
+  gets = [];
+});
 
 async function open(path: string, who = laptop) {
   const visitor = await Visitor.enter(browser, new URL(`${base}${path}`), who);
   await visitor.open();
   return visitor;
 }
-const find = async (visitor: Visitor, text: string) => (await visitor.look()).things.find((t) => t.text === text);
+
+const find = async (visitor: Visitor, text: string) =>
+  (await visitor.look()).things.find((t) => t.text === text);
 
 test("a button in a post form is held back", async () => {
   const v = await open("/post-form");
@@ -88,7 +97,13 @@ test("the live shop's Place order button is held back", async () => {
   const shopPort = port + 1;
   process.env.PRACTICE_HOSTS = `127.0.0.1:${port},127.0.0.1:${shopPort}`;
   const shop = await serve(true, shopPort);
-  const v = await Visitor.enter(browser, new URL(`http://127.0.0.1:${shopPort}/details?box=sindhri&name=A&address=B&phone=%2B923001234567`), laptop);
+  const v = await Visitor.enter(
+    browser,
+    new URL(
+      `http://127.0.0.1:${shopPort}/details?box=sindhri&name=A&address=B&phone=%2B923001234567`,
+    ),
+    laptop,
+  );
   await v.open();
   const view = await v.look();
   shop.close();

@@ -8,7 +8,9 @@ export function serve(broken: boolean, port: number) {
     response.writeHead(status, { "content-type": "text/html; charset=utf-8" });
     response.end(html);
   });
-  return new Promise<typeof server>((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
+  return new Promise<typeof server>((resolve) =>
+    server.listen(port, "127.0.0.1", () => resolve(server)),
+  );
 }
 
 if (process.argv[1]?.endsWith("serve.ts")) {

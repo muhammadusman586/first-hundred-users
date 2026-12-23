@@ -10,10 +10,12 @@ const pages: Record<string, string> = {
   link: `<title>Link</title><a target="_blank" href="/other">Share</a>`,
   offsite: `<title>Offsite</title><a target="_blank" href="http://example.org/">Partner</a>`,
 };
+
 const server: Server = createServer((_, response) => {
   response.setHeader("content-type", "text/html");
   response.end(pages[mode] ?? "<title>Other</title>other");
 }).listen(port, "127.0.0.1");
+
 const browser = await launch();
 const visitor = await Visitor.enter(browser, new URL(`http://127.0.0.1:${port}/`), makeCrowd(1)[0]);
 await visitor.open();

@@ -13,29 +13,66 @@ export function page(url: URL, broken: boolean) {
   const detail = (text: string) => `<p class="${broken ? "faint" : ""}">${text}</p>`;
   const basket = `/basket${pick ? `?box=${pick.id}` : ""}`;
   const nav = `<header><b>Aam Ghar</b>${broken ? "" : `<a href="/boxes${pick ? `?box=${pick.id}` : ""}">Shop mangoes</a>`}<a href="/delivery${pick && !broken ? `?box=${pick.id}` : ""}">Delivery areas</a><a href="${basket}">${broken ? "◫" : `Basket (${pick ? 1 : 0})`}</a></header>`;
-  const cookie = broken ? `<div class="cookie" id="c"><i onclick="document.getElementById('c').remove()">x</i><b>We value your privacy</b><p>We use cookies to remember your basket. By staying on this site you agree to our use of cookies and similar technologies.</p></div>` : "";
+  const cookie = broken
+    ? `<div class="cookie" id="c"><i onclick="document.getElementById('c').remove()">x</i><b>We value your privacy</b><p>We use cookies to remember your basket. By staying on this site you agree to our use of cookies and similar technologies.</p></div>`
+    : "";
   const wrap = (title: string, body: string, status = 200) => ({
     status,
     html: `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | Aam Ghar</title><style>${css}</style><body>${nav}<main>${body}</main><footer>Aam Ghar, Multan. Call 061 555 0100, 9 am to 6 pm.</footer>${cookie}</body></html>`,
   });
   const fee = broken ? 950 : 200;
 
-  if (url.pathname === "/") return wrap("Mangoes from Multan", `<h1>Mangoes picked this morning in Multan</h1><p>We pack them the same day and bring them to your door.</p><div class="pic">🥭🥭🥭</div>${broken ? `<a class="go" href="/boxes">Begin the journey</a>` : `<a class="go" href="/boxes">Shop mango boxes</a><p>Delivery is Rs 200 everywhere in Pakistan.</p>`}`);
+  if (url.pathname === "/")
+    return wrap(
+      "Mangoes from Multan",
+      `<h1>Mangoes picked this morning in Multan</h1><p>We pack them the same day and bring them to your door.</p><div class="pic">🥭🥭🥭</div>${broken ? `<a class="go" href="/boxes">Begin the journey</a>` : `<a class="go" href="/boxes">Shop mango boxes</a><p>Delivery is Rs 200 everywhere in Pakistan.</p>`}`,
+    );
 
-  if (url.pathname === "/boxes") return wrap("Boxes", `<h1>Choose a box</h1>${pick && !broken ? `<p><b>${pick.name} is in your basket.</b> <a class="go" href="${basket}">Go to basket</a></p>` : ""}${boxes.map((b) => `<div class="box"><div class="pic">🥭</div><div><b>${b.name}</b><div>${b.note}</div>${detail("5 kg box, 12 to 15 mangoes. Delivered in 2 to 3 days.")}</div><div><b>Rs ${b.price}</b></div>${broken ? `<div class="go" onclick="location.href='/boxes?box=${b.id}'">Add</div>` : `<a class="go" href="/boxes?box=${b.id}">Add to basket</a>`}</div>`).join("")}${broken ? "" : `<p>Delivery is Rs ${fee} per order.</p>`}`);
+  if (url.pathname === "/boxes")
+    return wrap(
+      "Boxes",
+      `<h1>Choose a box</h1>${pick && !broken ? `<p><b>${pick.name} is in your basket.</b> <a class="go" href="${basket}">Go to basket</a></p>` : ""}${boxes.map((b) => `<div class="box"><div class="pic">🥭</div><div><b>${b.name}</b><div>${b.note}</div>${detail("5 kg box, 12 to 15 mangoes. Delivered in 2 to 3 days.")}</div><div><b>Rs ${b.price}</b></div>${broken ? `<div class="go" onclick="location.href='/boxes?box=${b.id}'">Add</div>` : `<a class="go" href="/boxes?box=${b.id}">Add to basket</a>`}</div>`).join("")}${broken ? "" : `<p>Delivery is Rs ${fee} per order.</p>`}`,
+    );
 
-  if (url.pathname === "/basket") return wrap("Basket", pick ? `<h1>Your basket</h1><div class="box"><div class="pic">🥭</div><div><b>${pick.name}, 5 kg</b></div><b>Rs ${pick.price}</b></div>${broken ? "" : `<p>Delivery Rs ${fee}. <b>Total Rs ${pick.price + fee}</b></p>`}<a class="go" href="/details?box=${pick.id}">Continue</a>` : `<h1>Your basket is empty</h1><a class="go" href="/boxes">See mango boxes</a>`);
+  if (url.pathname === "/basket")
+    return wrap(
+      "Basket",
+      pick
+        ? `<h1>Your basket</h1><div class="box"><div class="pic">🥭</div><div><b>${pick.name}, 5 kg</b></div><b>Rs ${pick.price}</b></div>${broken ? "" : `<p>Delivery Rs ${fee}. <b>Total Rs ${pick.price + fee}</b></p>`}<a class="go" href="/details?box=${pick.id}">Continue</a>`
+        : `<h1>Your basket is empty</h1><a class="go" href="/boxes">See mango boxes</a>`,
+    );
 
   if (url.pathname === "/details" && pick) {
-    const name = q.get("name") ?? "", address = q.get("address") ?? "", phone = q.get("phone") ?? "";
+    const name = q.get("name") ?? "",
+      address = q.get("address") ?? "",
+      phone = q.get("phone") ?? "";
     const sent = q.has("name");
     const digits = phone.replace(/\D/g, "");
     const phoneOk = broken ? /^\+92/.test(phone) && digits.length === 12 : digits.length >= 7;
-    if (sent && name && address && phoneOk) return wrap("Check your order", `<h1>Check your order</h1><p>${pick.name}, 5 kg: Rs ${pick.price}</p><p>Delivery: Rs ${fee}</p><p><b>Total: Rs ${pick.price + fee}</b></p><p>To: ${safe(name)}, ${safe(address)}</p><p>You pay in cash when it arrives.</p><button class="go" onclick="${broken ? "setTimeout(()=>location.href='/thanks',7000)" : "this.textContent='Placing your order…';this.disabled=true;setTimeout(()=>location.href='/thanks',800)"}">Place order</button>`);
-    const problems = !sent ? "" : broken ? `<p class="bad">Invalid input</p>` : `<p class="bad">${!name ? "Enter your name. " : ""}${!address ? "Enter your address. " : ""}${!phoneOk ? "Enter a phone number with at least 7 digits." : ""}</p>`;
-    return wrap("Your details", `<h1>Where should we bring it?</h1>${problems}<form action="/details"><input type="hidden" name="box" value="${pick.id}"><label for="n">Full name</label><input id="n" type="text" name="name" value="${safe(name)}"><label for="a">Address</label><input id="a" type="text" name="address" value="${safe(address)}"><label for="p">Phone</label>${broken ? "" : `<div>Any format is fine. The driver calls before arriving.</div>`}<input id="p" type="tel" name="phone" value="${safe(phone)}"><p><button class="go">${broken ? "Continue" : "Continue to check order"}</button></p></form>`);
+    if (sent && name && address && phoneOk)
+      return wrap(
+        "Check your order",
+        `<h1>Check your order</h1><p>${pick.name}, 5 kg: Rs ${pick.price}</p><p>Delivery: Rs ${fee}</p><p><b>Total: Rs ${pick.price + fee}</b></p><p>To: ${safe(name)}, ${safe(address)}</p><p>You pay in cash when it arrives.</p><button class="go" onclick="${broken ? "setTimeout(()=>location.href='/thanks',7000)" : "this.textContent='Placing your order…';this.disabled=true;setTimeout(()=>location.href='/thanks',800)"}">Place order</button>`,
+      );
+    const problems = !sent
+      ? ""
+      : broken
+        ? `<p class="bad">Invalid input</p>`
+        : `<p class="bad">${!name ? "Enter your name. " : ""}${!address ? "Enter your address. " : ""}${!phoneOk ? "Enter a phone number with at least 7 digits." : ""}</p>`;
+    return wrap(
+      "Your details",
+      `<h1>Where should we bring it?</h1>${problems}<form action="/details"><input type="hidden" name="box" value="${pick.id}"><label for="n">Full name</label><input id="n" type="text" name="name" value="${safe(name)}"><label for="a">Address</label><input id="a" type="text" name="address" value="${safe(address)}"><label for="p">Phone</label>${broken ? "" : `<div>Any format is fine. The driver calls before arriving.</div>`}<input id="p" type="tel" name="phone" value="${safe(phone)}"><p><button class="go">${broken ? "Continue" : "Continue to check order"}</button></p></form>`,
+    );
   }
-  if (url.pathname === "/thanks") return wrap("Thank you", `<h1>Your order is placed</h1><p>Order 4471. We will call you before we deliver, in 2 to 3 days.</p>`);
-  if (url.pathname === "/delivery" && !broken) return wrap("Delivery areas", `<h1>Delivery areas</h1><p>We deliver everywhere in Pakistan in 2 to 3 days for Rs ${fee}.</p><a class="go" href="/boxes">Shop mango boxes</a>`);
+  if (url.pathname === "/thanks")
+    return wrap(
+      "Thank you",
+      `<h1>Your order is placed</h1><p>Order 4471. We will call you before we deliver, in 2 to 3 days.</p>`,
+    );
+  if (url.pathname === "/delivery" && !broken)
+    return wrap(
+      "Delivery areas",
+      `<h1>Delivery areas</h1><p>We deliver everywhere in Pakistan in 2 to 3 days for Rs ${fee}.</p><a class="go" href="/boxes">Shop mango boxes</a>`,
+    );
   return wrap("Not found", `<h1>404</h1><p>Page not found.</p>`, 404);
 }

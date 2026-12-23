@@ -9,5 +9,22 @@ createServer(async (request, response) => {
   const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
   const answer = await create(body);
   response.setHeader("content-type", "application/json");
-  response.end(JSON.stringify({ id: "resp_fake", object: "response", status: "completed", model: body.model, usage: answer.usage, output: [{ type: "message", id: "msg_fake", role: "assistant", status: "completed", content: [{ type: "output_text", text: answer.output_text, annotations: [] }] }] }));
+  response.end(
+    JSON.stringify({
+      id: "resp_fake",
+      object: "response",
+      status: "completed",
+      model: body.model,
+      usage: answer.usage,
+      output: [
+        {
+          type: "message",
+          id: "msg_fake",
+          role: "assistant",
+          status: "completed",
+          content: [{ type: "output_text", text: answer.output_text, annotations: [] }],
+        },
+      ],
+    }),
+  );
 }).listen(port, "127.0.0.1", () => console.log(`fake model on ${port}`));

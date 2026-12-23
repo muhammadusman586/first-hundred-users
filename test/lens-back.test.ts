@@ -13,12 +13,16 @@ beforeAll(async () => {
   process.env.PRACTICE_HOSTS = `127.0.0.1:${port}`;
   browser = await launch();
   site = createServer((request, response) => {
-    if (request.url === "/redirect") return void response.writeHead(302, { location: `http://localhost:${port}/` }).end();
+    if (request.url === "/redirect")
+      return void response.writeHead(302, { location: `http://localhost:${port}/` }).end();
     response.setHeader("content-type", "text/html");
     response.end(`<title>Home</title><h1>Welcome</h1><a href="/next">Next</a>`);
   }).listen(port, "127.0.0.1");
 });
-afterAll(async () => { await browser.close(); site.close(); });
+afterAll(async () => {
+  await browser.close();
+  site.close();
+});
 
 test("going back from the first page does not leave the site on a blank page", async () => {
   const visitor = await Visitor.enter(browser, new URL(`${base}/`), laptop);
