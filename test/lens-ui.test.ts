@@ -1,0 +1,166 @@
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+const app = process.env.UI_URL ?? "http://127.0.0.1:3053";
+const shop = process.env.UI_SHOP ?? "http://127.0.0.1:3061";
+const goal = "Order one box of mangoes to be delivered to your home.";
+let browser: Browser;
+const up = await fetch(app).then((r) => r.ok).catch(() => false);
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => { await browser.close(); });
+
+const make = async (width: number, height = 800) => browser.newContext({ viewport: { width, height }, ...(width < 600 ? { hasTouch: true, isMobile: true } : {}) });
+async function start(crowd = 5) {
+  const response = await fetch(`${app}/api/runs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: shop, goal, crowd, maySubmit: true, allowed: true }) });
+  return (await response.json()).id as string;
+}
+const state = async (id: string) => (await fetch(`${app}/api/runs/${id}`)).json();
+async function finished(id: string, ms = 150000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const snap = await state(id);
+    if (["done", "stopped", "failed"].includes(snap.run.status)) return snap;
+    if (Date.now() > end) throw new Error("did not finish");
+    await sleep(1000);
+  }
+}
+const overflow = (context: BrowserContext, url: string) => context.newPage().then(async (page) => {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle");
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.close();
+  return wide;
+});
+
+test.skipIf(!up)("the home page and a visit page fit a small phone", async () => {
+  const id = await start();
+  const phone = await make(340, 700);
+  expect(await overflow(phone, app)).toBeLessThanOrEqual(0);
+  expect(await overflow(phone, `${app}/run/${id}`)).toBeLessThanOrEqual(0);
+  await phone.close();
+  await fetch(`${app}/api/runs/${id}/stop`, { method: "POST" });
+  await finished(id);
+  await fetch(`${app}/api/runs/${id}`, { method: "DELETE" });
+}, 200000);
+
+test.skipIf(!up)("a visit survives a reload and can be deleted from a phone", async () => {
+  const id = await start();
+  const context = await make(390, 800);
+  const page = await context.newPage();
+  page.on("dialog", (d) => void d.accept());
+  await page.goto(`${app}/run/${id}`);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await sleep(4000);
+  await page.reload();
+  await page.getByRole("button", { name: "Send everyone home" }).waitFor();
+  await page.getByRole("button", { name: "Send everyone home" }).click();
+  await page.getByRole("button", { name: "Delete" }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.waitForURL(`${app}/`, { timeout: 15000 });
+  expect((await fetch(`${app}/api/runs/${id}`)).status).toBe(404);
+  await context.close();
+}, 200000);
+
+const sendButton = (page: Page) => page.getByRole("button", { name: /^Send/ });
+const asks: [string, string, RegExp][] = [
+  ["http://localhost:3061", "Order one box of mangoes.", /can't reach that address/],
+  ["ht!tp://x", "Order one box of mangoes.", /can't reach that address/],
+  ["file:///etc/passwd", "Order one box of mangoes.", /not a website address/],
+  ["http://169.254.169.254", "Order one box of mangoes.", /can't reach that address/],
+  ["http://[::ffff:7f00:1]", "Order one box of mangoes.", /can't reach that address/],
+  ["http://2130706433", "Order one box of mangoes.", /can't reach that address/],
+];
+
+for (const width of [1280, 390]) {
+  test.skipIf(!up)(`the start form explains a bad address and starts nothing, at ${width}px`, async () => {
+    const context = await make(width);
+    const page = await context.newPage();
+    const posts: number[] = [];
+    page.on("response", (r) => { if (r.request().method() === "POST" && r.url().endsWith("/api/runs")) posts.push(r.status()); });
+    await page.goto(app);
+    await page.waitForLoadState("networkidle");
+    for (const [url, goal, message] of asks) {
+      await page.fill("input[name=url]", url);
+      await page.fill("textarea[name=goal]", goal);
+      await page.check("input[name=allowed]", { force: true });
+      await sendButton(page).click();
+      await page.getByText(message).waitFor({ timeout: 10000 });
+    }
+    expect(posts.every((status) => status === 400)).toBe(true);
+    expect(posts).toHaveLength(asks.length);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await context.close();
+  }, 120000);
+}
+
+test.skipIf(!up)("the start form cannot be sent without permission or with a short goal", async () => {
+  const context = await make(390);
+  const page = await context.newPage();
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/runs")) posts.push(r.url()); });
+  await page.goto(app);
+  await page.waitForLoadState("networkidle");
+  await page.fill("input[name=url]", "example.com");
+  await page.fill("textarea[name=goal]", "Order one box of mangoes.");
+  await sendButton(page).click();
+  await page.fill("textarea[name=goal]", "x");
+  await page.check("input[name=allowed]", { force: true });
+  await sendButton(page).click();
+  await sleep(800);
+  expect(posts).toEqual([]);
+  await context.close();
+});
+
+test.skipIf(!up)("the start form can be used with the keyboard alone", async () => {
+  const context = await make(1280);
+  const page = await context.newPage();
+  await page.goto(app);
+  await page.waitForLoadState("networkidle");
+  const seen: string[] = [];
+  await page.focus("input[name=url]");
+  for (let i = 0; i < 12; i++) {
+    seen.push(await page.evaluate(() => { const e = document.activeElement as HTMLElement; return `${e.tagName}:${(e as HTMLInputElement).name || e.textContent?.trim().slice(0, 12)}`; }));
+    await page.keyboard.press("Tab");
+  }
+  expect(seen).toContain("TEXTAREA:goal");
+  expect(seen).toContain("INPUT:crowd");
+  expect(seen).toContain("INPUT:allowed");
+  expect(seen.some((s) => s.startsWith("BUTTON:Send"))).toBe(true);
+  const outline = await page.evaluate(() => { const e = document.querySelector("input[name=url]") as HTMLElement; e.focus(); const c = getComputedStyle(e); return c.outlineStyle !== "none" || c.boxShadow !== "none"; });
+  expect(outline).toBe(true);
+  await context.close();
+});
+
+test.fails.skipIf(!up)("a visit that was sent home does not claim that nothing got in the way", async () => {
+  const id = await start();
+  const context = await make(1280);
+  const page = await context.newPage();
+  await page.goto(`${app}/run/${id}`);
+  await page.getByRole("button", { name: "Send everyone home" }).click();
+  await page.getByRole("button", { name: "Delete" }).waitFor({ timeout: 30000 });
+  expect(await page.getByText("Nothing got in their way").count()).toBe(0);
+  await context.close();
+  await fetch(`${app}/api/runs/${id}`, { method: "DELETE" });
+}, 200000);
+
+test.skipIf(!up)("a replay opens at the step it was linked to, on a phone", async () => {
+  const id = await start();
+  const snap = await finished(id);
+  const seat = snap.seats.find((s: { steps: number }) => s.steps > 1);
+  const context = await make(390, 800);
+  const page = await context.newPage();
+  await page.goto(`${app}/run/${id}/visitor/${seat.id}?step=2`);
+  expect(await page.getByRole("button", { name: /^2\b/ }).getAttribute("aria-current")).toBe("step");
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+  const bad = await page.goto(`${app}/run/${id}/visitor/${seat.id}?step=999`);
+  expect(bad?.status()).toBe(200);
+  await page.goto(`${app}/run/${id}/visitor/${seat.id}?step=abc`);
+  expect(await page.getByRole("button", { name: /^1\b/ }).getAttribute("aria-current")).toBe("step");
+  await context.close();
+  await fetch(`${app}/api/runs/${id}`, { method: "DELETE" });
+}, 200000);

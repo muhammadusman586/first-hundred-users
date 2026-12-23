@@ -4,5 +4,5 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://localhos
 
 export default defineConfig({
   resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
-  test: { testTimeout: 40000 },
+  test: { testTimeout: 40000, fileParallelism: false },
 });
