@@ -60,6 +60,7 @@ test.skipIf(!up)("a visit survives a reload and can be deleted from a phone", as
   await page.getByRole("button", { name: "Send everyone home" }).click();
   await page.getByRole("button", { name: "Delete" }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
   await page.waitForURL(`${app}/`, { timeout: 15000 });
   expect((await fetch(`${app}/api/runs/${id}`)).status).toBe(404);
   await context.close();
@@ -135,7 +136,7 @@ test.skipIf(!up)("the start form can be used with the keyboard alone", async () 
   await context.close();
 });
 
-test.fails.skipIf(!up)("a visit that was sent home does not claim that nothing got in the way", async () => {
+test.skipIf(!up)("a visit that was sent home does not claim that nothing got in the way", async () => {
   const id = await start();
   const context = await make(1280);
   const page = await context.newPage();
