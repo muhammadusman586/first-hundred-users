@@ -1,3 +1,4 @@
+import { getRun } from "@/lib/runs";
 import { account, unauthorized } from "@/lib/account";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { listen } from "@/lib/listen";
@@ -5,10 +6,11 @@ import { listen } from "@/lib/listen";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await account())) return unauthorized();
+  const owner = await account();
+  if (!owner) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
-  if (!isId(id)) return problem("Not found", 404);
+  if (!isId(id) || !(await getRun(owner, id))) return problem("Not found", 404);
   const text = new TextEncoder();
   let stop = () => {};
   const body = new ReadableStream({

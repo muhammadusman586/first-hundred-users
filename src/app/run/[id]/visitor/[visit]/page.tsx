@@ -16,10 +16,10 @@ export default async function VisitorPage({
   params: Promise<{ id: string; visit: string }>;
   searchParams: Promise<{ step?: string; issue?: string }>;
 }) {
-  await requireAccount();
+  const owner = await requireAccount();
   const [{ id, visit }, { step, issue }] = await Promise.all([params, searchParams]);
   if (!isId(id) || !isId(visit)) notFound();
-  const [run, found] = await Promise.all([getRun(id), replay(id, visit)]);
+  const [run, found] = await Promise.all([getRun(owner, id), replay(owner, id, visit)]);
   if (!run || !found) notFound();
   return (
     <Replay

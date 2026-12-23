@@ -13,7 +13,8 @@ const Input = z.object({
 });
 
 export async function POST(request: Request) {
-  if (!(await account())) return unauthorized();
+  const owner = await account();
+  if (!owner) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const input = Input.safeParse(await request.json().catch(() => null));
   if (!input.success) {
@@ -40,6 +41,6 @@ export async function POST(request: Request) {
       "Visitors can't reach that address. It has to be a website on the public internet.",
       400,
     );
-  const run = await startRun({ ...input.data, url: url.href });
+  const run = await startRun(owner, { ...input.data, url: url.href });
   return Response.json({ id: run.id }, { status: 201 });
 }

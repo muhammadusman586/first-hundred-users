@@ -162,19 +162,19 @@ export function pairSeats(before: Snapshot, after: Snapshot) {
   return pairs;
 }
 
-const notesFor = (id: string) =>
+const notesFor = (owner: string, id: string) =>
   rows<Note>(
     `
   select v.seat, s.visit_id, s.n, s.page, s.target, s.snag, s.snag_kind from steps s
-  join visits v on v.id = s.visit_id where v.run_id = $1`,
-    [id],
+  join visits v on v.id = s.visit_id join runs r on r.id=v.run_id where v.run_id = $1 and r.owner_id=$2`,
+    [id, owner],
   );
 
-export async function comparison(id: string) {
+export async function comparison(owner: string, id: string) {
   if (!isId(id)) return;
-  const after = await snapshot(id);
+  const after = await snapshot(owner, id);
   if (after?.run.status !== "done" || !after.run.previous_id) return;
-  const before = await snapshot(after.run.previous_id);
+  const before = await snapshot(owner, after.run.previous_id);
   if (before?.run.status !== "done") return;
   const a = before.run,
     b = after.run;
@@ -182,7 +182,7 @@ export async function comparison(id: string) {
     return;
   const pairs = pairSeats(before, after);
   if (!pairs) return;
-  const [earlier, later] = await Promise.all([notesFor(a.id), notesFor(b.id)]);
+  const [earlier, later] = await Promise.all([notesFor(owner, a.id), notesFor(owner, b.id)]);
   const groups = compareIssues(before.issues, after.issues, earlier, later);
   return {
     before,

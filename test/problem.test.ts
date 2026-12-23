@@ -14,7 +14,7 @@ beforeEach(async () => {
 afterAll(() => db().end());
 
 async function example() {
-  const run = await startRun({
+  const run = await startRun("user_test", {
     url: "http://127.0.0.1:3181/",
     goal: "Order fruit",
     crowd: 5,
@@ -32,7 +32,7 @@ async function example() {
     select $1,1,'Add is blocked',$2,'Use a button','/',jsonb_agg(jsonb_build_object('visit',id,'n',1)),2,2 from visits where run_id=$1 and seat in (3,4)`,
     [run.id, "Oops```\n# [click](https://bad.invalid) <img src=x>"],
   );
-  return (await snapshot(run.id))!;
+  return (await snapshot("user_test", run.id))!;
 }
 
 test("local Markdown quotes untrusted content and links only to an affected replay", async () => {
@@ -85,7 +85,7 @@ test("retries require matching evidence, preserve narrower budgets and survive s
   const response = await retry(2, "sight");
   expect(response.status).toBe(201);
   const { id } = await response.json();
-  const next = (await snapshot(id))!;
+  const next = (await snapshot("user_test", id))!;
   expect(next.run).toMatchObject({
     budget: 0.5,
     may_submit: true,
@@ -94,11 +94,11 @@ test("retries require matching evidence, preserve narrower budgets and survive s
   });
   expect(next.seats[0].persona).toEqual({ ...seats[2].persona, sight: "sharp" });
   await db().query("update runs set status='stopped' where id=$1", [id]);
-  const pair = (await snapshot(id))!.pair!;
+  const pair = (await snapshot("user_test", id))!.pair!;
   expect(firstDifference(pair.before, pair.before)).toBeNull();
   expect(firstDifference(pair.before, [])).toBe(1);
   expect(firstDifference(pair.before, [{ ...pair.before[0], result: "Nothing changed" }])).toBe(1);
   await db().query("delete from runs where id=$1", [run.id]);
-  expect((await snapshot(id))!.pair).toBeUndefined();
+  expect((await snapshot("user_test", id))!.pair).toBeUndefined();
   expect(await rows("select id from runs")).toEqual([{ id }]);
 });

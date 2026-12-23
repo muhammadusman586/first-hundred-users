@@ -15,8 +15,8 @@ export default async function Visitors({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
-  await requireAccount();
-  const [everything, { site }] = await Promise.all([trips(), searchParams]);
+  const owner = await requireAccount();
+  const [everything, { site }] = await Promise.all([trips(owner), searchParams]);
   const all = only(everything, site);
   const left = guestsOf(all)
     .filter((g) => g.status === "left" && g.ending)

@@ -12,18 +12,18 @@ const input = z
   .strict();
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await account())) return unauthorized();
+  const owner = await account();
+  if (!owner) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
+  const data = isId(id) ? await snapshot(owner, id) : undefined;
+  if (!data) return problem("Not found", 404);
   const parsed = input.safeParse(await request.json().catch(() => null));
-  if (!isId(id) || !parsed.success)
-    return problem("Choose a visitor and one available change.", 400);
+  if (!parsed.success) return problem("Choose a visitor and one available change.", 400);
   const { issue, visit, change } = parsed.data;
-  const data = await snapshot(id);
-  const seat = data?.seats.find((s) => s.id === visit);
-  const point = data?.issues.find((i) => i.id === issue)?.evidence.find((e) => e.visit === visit);
+  const seat = data.seats.find((s) => s.id === visit);
+  const point = data.issues.find((i) => i.id === issue)?.evidence.find((e) => e.visit === visit);
   if (
-    !data ||
     data.run.status !== "done" ||
     !seat ||
     !point ||
@@ -37,13 +37,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     `
     with source as (
       select r.* from runs r join visits v on v.run_id = r.id join issues i on i.run_id = r.id
-      where r.id = $1 and v.id = $2 and i.id = $3 and r.status = 'done' for share
+      where r.id = $1 and r.owner_id=$7 and v.id = $2 and i.id = $3 and r.status = 'done' for share
     ), next_run as (
-      insert into runs (url,goal,crowd,may_submit,budget,source_visit,source_issue,changed_limit)
-      select url,goal,1,may_submit,least(budget,$4),$2,$3,$5 from source returning id
+      insert into runs (url,goal,crowd,may_submit,budget,source_visit,source_issue,changed_limit,owner_id)
+      select url,goal,1,may_submit,least(budget,$4),$2,$3,$5,owner_id from source returning id
     )
     insert into visits (run_id,seat,persona) select id,1,$6::jsonb from next_run returning run_id as id`,
-    [id, visit, issue, visitBudget(1), change, JSON.stringify(without(seat.persona, change))],
+    [
+      id,
+      visit,
+      issue,
+      visitBudget(1),
+      change,
+      JSON.stringify(without(seat.persona, change)),
+      owner,
+    ],
   );
   return next ? Response.json(next, { status: 201 }) : problem("Original visit unavailable.", 409);
 }

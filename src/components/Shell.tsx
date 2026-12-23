@@ -13,9 +13,9 @@ import { button } from "./ui";
 
 async function Counted() {
   await connection();
-  await requireAccount();
-  const all = await trips();
-  const found = await problems(all);
+  const owner = await requireAccount();
+  const all = await trips(owner);
+  const found = await problems(owner, all);
   return <Links counts={{ visits: all.length, problems: found.length }} />;
 }
 

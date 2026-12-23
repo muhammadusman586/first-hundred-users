@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Compare visits" };
 
 export default async function ComparePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAccount();
-  const result = await comparison((await params).id);
+  const owner = await requireAccount();
+  const result = await comparison(owner, (await params).id);
   if (!result) notFound();
   return <Comparison {...result} />;
 }
