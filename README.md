@@ -25,7 +25,11 @@ pnpm db:setup
 pnpm dev
 ```
 
-Add your key to `.env.local`, then open http://127.0.0.1:3050/app to start a visit. The page at `/` explains the project and needs no database.
+Set `OPENAI_API_KEY` in `.env.local`. For sign-in, use this project's own Clerk application. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` before starting Next.js. For local development without an account, run `pnpm dlx clerk@latest init --accountless --no-skills` before `pnpm dev`. Review the resulting diff and remove any extra ClerkProvider the CLI adds to src/app/layout.tsx. The sign-in pages and dashboard already include it. Keep `.env.local` and `.clerk/` private.
+
+Open http://127.0.0.1:3050/app and sign in to start a visit. The landing page at `/` stays public.
+
+When upgrading, run `pnpm db:setup` on the intended database. Existing visits stay hidden until you run `pnpm claim user_...` with the verified Clerk user ID. This assigns **all** unowned visits to one account. It leaves previously assigned visits alone.
 
 To try it without a website of your own, run `pnpm practice-site` and send visitors to `http://127.0.0.1:3061`, a mango shop with ten planted problems.
 
@@ -48,4 +52,4 @@ Visitor traffic goes through a filter that refuses private network addresses. Un
 ## Limits
 
 - AI visitors are not a sample of your real customers. "4 of 10 gave up" is a lead to check, not a forecast.
-- There are no accounts yet, so run it on your own computer only.
+- The API accepts local hosts only. Keep the app on your own computer.
