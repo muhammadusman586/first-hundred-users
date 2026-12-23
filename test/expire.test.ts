@@ -1,3 +1,4 @@
+import { seedKey } from "./key-fixture";
 import { existsSync } from "node:fs";
 import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -55,6 +56,7 @@ const open = (visit: string) =>
   });
 
 beforeEach(async () => {
+  await seedKey(owner);
   await db().query("delete from runs");
 });
 afterAll(async () => {
