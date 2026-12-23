@@ -4,6 +4,7 @@ import { fromOutside, isId, problem } from "@/lib/http";
 import { listen } from "@/lib/listen";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const owner = await account();
@@ -22,22 +23,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           stop();
         }
       };
-      const quiet = setInterval(() => send(": still here\n\n"), 20_000);
+      const finish = () => {
+        stop();
+        try {
+          out.close();
+        } catch {}
+      };
+      const limit = setTimeout(finish, 280_000);
+      const quiet = setInterval(() => send("data: changed\n\n"), 20_000);
       const unlisten = await listen((run) => {
         if (!run || run === id) send("data: changed\n\n");
       });
       stop = () => {
         clearInterval(quiet);
+        clearTimeout(limit);
         unlisten();
       };
       if (request.signal.aborted) return stop();
-      request.signal.addEventListener("abort", () => {
-        stop();
-        try {
-          out.close();
-        } catch {}
-      });
-      send("data: ready\n\n");
+      request.signal.addEventListener("abort", finish);
+      send("retry: 1000\ndata: ready\n\n");
     },
     cancel: () => stop(),
   });

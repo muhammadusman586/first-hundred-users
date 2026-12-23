@@ -18,6 +18,7 @@ export type Snapshot = {
   seats: Seat[];
   pages: { page: string; visitors: number }[];
   issues: Issue[];
+  away: boolean;
 };
 
 export type PastRun = Pick<Run, "id" | "url" | "goal" | "crowd" | "status" | "created_at"> & {
@@ -28,7 +29,7 @@ export type PastRun = Pick<Run, "id" | "url" | "goal" | "crowd" | "status" | "cr
 };
 
 export async function snapshot(owner: string, id: string): Promise<Snapshot | undefined> {
-  const [run, seats, pages, issues] = await Promise.all([
+  const [run, seats, pages, issues, [worker]] = await Promise.all([
     getRun(owner, id),
     rows<Seat>(
       `select v.id, v.seat, v.persona, v.status, v.ending, v.last_page, coalesce(s.n, 0) as steps, s.thought,
@@ -50,9 +51,15 @@ export async function snapshot(owner: string, id: string): Promise<Snapshot | un
     ), '[]'::jsonb) as evidence from issues i where run_id = $1 and run_id in (select id from runs where owner_id=$2) order by rank`,
       [id, owner],
     ),
+    rows<{ away: boolean }>(
+      `select created_at < now() - interval '45 seconds' and not exists (
+        select 1 from worker_seen where at > now() - interval '45 seconds'
+      ) as away from runs where id = $1 and owner_id = $2 and status in ('visiting', 'reading')`,
+      [id, owner],
+    ),
   ]);
   if (!run) return;
-  const result: Snapshot = { run, seats, pages, issues };
+  const result: Snapshot = { run, seats, pages, issues, away: worker?.away ?? false };
   if (
     run.source_visit &&
     run.source_issue &&

@@ -19,15 +19,30 @@ export function useRun(first: Snapshot) {
       setLost(!response?.ok);
       if (response?.ok) setData(await response.json());
     };
-    const source = new EventSource(`/api/runs/${id}/live`);
-    source.onmessage = () => {
-      timer.current ??= setTimeout(refresh, 400);
+    let source: EventSource;
+    let gap: ReturnType<typeof setTimeout> | undefined;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const open = () => {
+      source = new EventSource(`/api/runs/${id}/live`);
+      source.onmessage = () => {
+        timer.current ??= setTimeout(refresh, 400);
+      };
+      source.onerror = () => {
+        gap ??= setTimeout(() => setLost(true), 5000);
+        if (source.readyState === EventSource.CLOSED) again = setTimeout(open, 5000);
+      };
+      source.onopen = () => {
+        clearTimeout(gap);
+        gap = undefined;
+        setLost(false);
+      };
     };
-    source.onerror = () => setLost(true);
-    source.onopen = () => setLost(false);
+    open();
     return () => {
       on = false;
       source.close();
+      clearTimeout(gap);
+      clearTimeout(again);
       clearTimeout(timer.current);
       timer.current = undefined;
     };
