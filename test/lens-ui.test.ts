@@ -359,6 +359,14 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
       await page.getByRole("button", { name: "Open menu" }).click();
       await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
       await page.getByText(/••••1234/).waitFor();
+      for (const name of ["Light", "Dark", "System"]) {
+        const theme = page.getByRole("button", { name, exact: true });
+        const box = await theme.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        await theme.press("Enter");
+        expect(await theme.getAttribute("aria-pressed")).toBe("true");
+      }
       await page.getByRole("button", { name: "Replace" }).click();
       const input = page.locator("input[type=password]");
       expect(await input.getAttribute("autocomplete")).toBe("off");
