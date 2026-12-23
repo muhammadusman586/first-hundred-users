@@ -1,7 +1,7 @@
 "use client";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { visitBudget, successRule } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
@@ -24,8 +24,52 @@ const field =
   "mt-2 w-full rounded-lg border border-field bg-tint px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted";
 const box = "mt-0.5 size-5 shrink-0 accent-brand";
 
-export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
+export function NewVisit({
+  url,
+  goal,
+  hasKey,
+  draftId,
+  resume,
+}: {
+  hasKey: boolean;
+  draftId: string;
+  resume: boolean;
+  url?: string;
+  goal?: string;
+}) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [missing, setMissing] = useState(!hasKey);
+  const [restored, setRestored] = useState(!resume);
+  const [draft, setDraft] = useState({ url, goal });
+  useEffect(() => {
+    if (!resume) return;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(draftId) ?? "null");
+      if (typeof stored?.url === "string" && typeof stored?.goal === "string") setDraft(stored);
+      sessionStorage.removeItem(draftId);
+    } catch {
+      setError("Could not restore the visit details in this browser.");
+    } finally {
+      setRestored(true);
+    }
+  }, [draftId, resume]);
+
+  function settings() {
+    if (!formRef.current) return;
+    const form = new FormData(formRef.current);
+    try {
+      sessionStorage.setItem(
+        draftId,
+        JSON.stringify({ url: form.get("url"), goal: form.get("goal") }),
+      );
+      router.push("/app/settings?from=new");
+    } catch {
+      setError(
+        "Storage is unavailable. Copy your visit details before opening Settings from the menu.",
+      );
+    }
+  }
   const [size, setSize] = useState<number>(5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,6 +77,7 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
 
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (missing) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
@@ -49,6 +94,7 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
         }),
       });
       const answer = await response.json();
+      if (response.status === 409) setMissing(true);
       if (!response.ok) throw new Error(answer.error);
       router.push(`/run/${answer.id}`);
     } catch (failure) {
@@ -61,16 +107,17 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
     }
   }
 
+  if (!restored) return <p role="status">Restoring your visit…</p>;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
       <Card className="p-5 sm:p-6">
-        <form onSubmit={send} className="grid gap-5">
+        <form ref={formRef} onSubmit={send} className="grid gap-5">
           <label className="text-sm font-medium">
             Website
             <input
               name="url"
               required
-              defaultValue={url}
+              defaultValue={draft.url}
               autoComplete="url"
               inputMode="url"
               autoCapitalize="none"
@@ -87,7 +134,7 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
               minLength={5}
               maxLength={300}
               rows={2}
-              defaultValue={goal}
+              defaultValue={draft.goal}
               placeholder="Find out what it costs and start a free trial"
               className={`${field} block resize-none`}
             />
@@ -142,10 +189,27 @@ export function NewVisit({ url, goal }: { url?: string; goal?: string }) {
               {error}
             </p>
           )}
-          <button disabled={busy} className={`${button.primary} min-h-12 text-base`}>
-            {busy ? "Sending them in" : `Send ${size} visitors`}
-            <ArrowRight size={16} strokeWidth={1.75} />
-          </button>
+          {missing ? (
+            <div className="rounded-lg border border-line bg-tint p-4">
+              <p className="text-sm font-medium">Add your OpenAI API key to start a visit.</p>
+              <p className="mt-1 text-sm text-muted">
+                We’ll keep your website and goal here while you add it.
+              </p>
+              <button
+                type="button"
+                className={button.primary + " mt-3 min-h-11"}
+                onClick={settings}
+              >
+                Open Settings
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          ) : (
+            <button disabled={busy} className={`${button.primary} min-h-12 text-base`}>
+              {busy ? "Sending them in" : `Send ${size} visitors`}
+              <ArrowRight size={16} strokeWidth={1.75} />
+            </button>
+          )}
         </form>
       </Card>
       <Card aria-labelledby="crowd" className="p-5 sm:p-6">

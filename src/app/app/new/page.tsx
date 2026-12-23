@@ -1,3 +1,4 @@
+import { keyStatus } from "@/lib/keys";
 import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import { Title } from "@/components/dash/Results";
@@ -9,16 +10,23 @@ export const metadata: Metadata = { title: "New visit" };
 export default async function New({
   searchParams,
 }: {
-  searchParams: Promise<{ url?: string; goal?: string }>;
+  searchParams: Promise<{ url?: string; goal?: string; resume?: string }>;
 }) {
-  await requireAccount();
-  const { url, goal } = await searchParams;
+  const owner = await requireAccount();
+  const hasKey = !!(await keyStatus(owner));
+  const { url, goal, resume } = await searchParams;
   return (
     <div className="grid gap-6">
       <Title note="Give them a website and something to do. You can watch every step.">
         Send visitors
       </Title>
-      <NewVisit url={url} goal={goal} />
+      <NewVisit
+        hasKey={hasKey}
+        draftId={"new-visit:" + owner}
+        resume={resume === "1"}
+        url={url}
+        goal={goal}
+      />
     </div>
   );
 }
