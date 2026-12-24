@@ -267,12 +267,11 @@ export function NewVisit({
               </p>
             )}
             <p className="mt-2 text-sm text-muted" aria-live="polite">
-              AI spending limit ${visitBudget(size).toFixed(2)}. Answers already in progress can
-              take the total over this limit.
+              AI spending limit ${visitBudget(size).toFixed(2)}. May run slightly over.
             </p>
           </fieldset>
           <div className="grid gap-1 text-sm text-ink-2">
-            <label className="flex cursor-pointer gap-3 py-1.5">
+            <label className="group flex cursor-pointer gap-3 py-1.5">
               <input
                 type="checkbox"
                 name="maySubmit"
@@ -281,9 +280,11 @@ export function NewVisit({
               />
               <span>
                 Let them send forms with made-up details
-                <span className="block text-muted">
-                  Off: they stop before the final send, and being ready to send counts as getting
-                  there. On: use a test site for payments and other sensitive actions.
+                <span className="block text-muted group-has-checked:hidden">
+                  Off: ready to send counts as getting there.
+                </span>
+                <span className="hidden text-muted group-has-checked:block">
+                  On: use a test site for payments and orders.
                 </span>
               </span>
             </label>
