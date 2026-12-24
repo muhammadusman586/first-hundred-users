@@ -13,7 +13,16 @@ const engines = up
         ["webkit", webkit],
       ] as const).then((list) =>
         Promise.all(
-          list.map(async ([name, type]) => [name, await type.launch().catch(() => null)] as const),
+          list.map(
+            async ([name, type]) =>
+              [
+                name,
+                await type.launch().catch(() => {
+                  console.warn(`${name} is not installed: run "npx playwright install ${name}"`);
+                  return null;
+                }),
+              ] as const,
+          ),
         ),
       )
     ).filter((entry): entry is readonly ["firefox" | "webkit", Browser] => entry[1] !== null)
@@ -127,6 +136,5 @@ for (const [name, browser] of engines)
       );
     }
 
-test.skipIf(engines.length === 0)("Firefox and WebKit are installed for the browser checks", () => {
-  expect(engines.length).toBeGreaterThan(0);
-});
+if (engines.length === 0)
+  test.skip("Firefox and WebKit checks need the app running with FHU_TEST_LOGIN=1 and both browsers installed", () => {});
