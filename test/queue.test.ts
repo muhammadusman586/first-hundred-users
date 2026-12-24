@@ -128,8 +128,9 @@ test("repeat copies the stored crowd, permission and limit with fresh visits, ev
 });
 
 test("a stubbed review links recorded evidence across runs and counts each changed seat once", async () => {
+  vi.stubEnv("PRACTICE_HOSTS", "127.0.0.1:5612");
   const run = await startRun("user_test", {
-    url: "https://8.8.8.8/",
+    url: "http://127.0.0.1:5612/",
     goal: "Find fruit",
     crowd: 5,
     maySubmit: false,
@@ -190,5 +191,6 @@ test("a stubbed review links recorded evidence across runs and counts each chang
     expect(ask).toHaveBeenCalledTimes(2);
   } finally {
     ask.mockRestore();
+    vi.unstubAllEnvs();
   }
 });
