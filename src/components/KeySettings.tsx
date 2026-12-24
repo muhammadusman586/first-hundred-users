@@ -1,16 +1,17 @@
 "use client";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { button, Setting } from "./ui";
+import { checkKey, type KeyCheck } from "./settings/sample";
+import { useLocal, when } from "./settings/when";
+import { button, Chip, Setting } from "./ui";
 
 type Saved = { last4: string; checked_at: string };
-const date = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const checks: Record<KeyCheck, string> = {
+  working: "",
+  rejected: "OpenAI rejected this key. Replace it before your next visit.",
+  unreachable: "Could not reach OpenAI. Your key is still saved. Try again in a minute.",
+};
 
 export function KeySettings({
   initial,
@@ -25,6 +26,9 @@ export function KeySettings({
   const [mode, setMode] = useState<"view" | "edit" | "remove">(initial ? "view" : "edit");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<KeyCheck>("working");
+  const local = useLocal();
   const replaceButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -34,6 +38,18 @@ export function KeySettings({
     opener.current = from;
     setMode(next);
     setError("");
+  }
+
+  async function recheck() {
+    setChecking(true);
+    setError("");
+    const answer = await checkKey().catch((): KeyCheck => "unreachable");
+    if (answer === "unreachable") setError(checks.unreachable);
+    else {
+      setCheck(answer);
+      setSaved((key) => key && { ...key, checked_at: new Date().toISOString() });
+    }
+    setChecking(false);
   }
 
   useEffect(() => {
@@ -75,6 +91,7 @@ export function KeySettings({
         return;
       }
       setSaved(removing ? null : await response.json());
+      setCheck("working");
       show(removing ? "edit" : "view", "edit");
       if (returnToVisit && !removing) window.location.replace("/app/new?resume=1");
       else router.refresh();
@@ -106,17 +123,33 @@ export function KeySettings({
     >
       <div aria-live="polite">
         {saved && (
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-medium">
-              Saved key <span className="font-mono">••••{saved.last4}</span>
-            </span>
-            <span className="text-sm text-muted">
-              Checked {date.format(new Date(saved.checked_at))}
-            </span>
+          <div className="mb-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="font-medium">
+                Saved key <span className="font-mono">••••{saved.last4}</span>
+              </span>
+              <Chip
+                icon={check === "working" ? Check : CircleAlert}
+                mood={check === "working" ? "good" : "bad"}
+              >
+                {check === "working" ? "Accepted" : "Rejected"}
+              </Chip>
+            </div>
+            <p className="mt-1 min-h-5 text-sm text-muted">
+              {checking ? "Asking OpenAI…" : local && `Last checked ${when(saved.checked_at)}`}
+            </p>
+            {check !== "working" && (
+              <p role="alert" className="mt-2 text-sm text-bad">
+                {checks[check]}
+              </p>
+            )}
           </div>
         )}
         {mode === "view" ? (
           <div className="flex flex-wrap gap-2">
+            <button disabled={checking} className={button.quiet + " min-h-11"} onClick={recheck}>
+              {checking ? "Checking…" : "Check key"}
+            </button>
             <button
               ref={replaceButton}
               className={button.quiet + " min-h-11"}
@@ -184,7 +217,8 @@ export function KeySettings({
         )}
       </div>
       <p className="mt-4 text-sm leading-5 text-muted">
-        We check access to OpenAI’s model list. This check cannot confirm available credit.
+        A check asks OpenAI if it accepts the key. It is free, but it can’t tell if you have credit
+        left.
       </p>
       {returnToVisit && (
         <a
