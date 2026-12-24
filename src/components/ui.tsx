@@ -171,9 +171,9 @@ export function Stat({
 }) {
   return (
     <Card
-      className={`group flex flex-col p-5 transition-[border-color,background-color,translate] duration-200 ease-out hover:border-rail max-sm:p-4 ${href ? "relative hover:-translate-y-0.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand" : ""} ${className}`}
+      className={`group flex flex-col p-5 transition-[border-color,background-color,translate] duration-200 ease-out hover:border-rail max-sm:p-3.5 ${href ? "relative hover:-translate-y-0.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand" : ""} ${className}`}
     >
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2.5 max-sm:*:first:hidden">
         <IconTile icon={icon} tone={tone} />
         <h2 className="text-sm text-muted">
           {href ? (
@@ -188,13 +188,58 @@ export function Stat({
           )}
         </h2>
       </div>
-      <p className="mt-4 font-mono text-3xl font-medium tracking-tight tabular-nums">
+      <p className="mt-4 font-mono text-3xl font-medium tracking-tight tabular-nums max-sm:mt-1 max-sm:text-2xl">
         {value}
         {of !== undefined && <span className="text-base text-muted"> / {of}</span>}
       </p>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
-      {children && <div className="mt-auto pt-4">{children}</div>}
+      {children && <div className="mt-auto pt-4 max-sm:pt-2.5">{children}</div>}
     </Card>
+  );
+}
+
+export type Fact = { label: string; value: React.ReactNode; note?: React.ReactNode };
+
+export function Facts({ facts }: { facts: Fact[] }) {
+  return (
+    <Card className="overflow-hidden">
+      <dl className="-mt-px -ml-px grid grid-cols-2 lg:grid-cols-4">
+        {facts.map((f) => (
+          <div
+            key={f.label}
+            className="min-w-0 border-t border-l border-line px-5 py-4 max-sm:px-4"
+          >
+            <dt className="text-sm text-muted">{f.label}</dt>
+            <dd>
+              <span className="mt-1 block font-mono text-2xl font-medium tracking-tight tabular-nums">
+                {f.value}
+              </span>
+              {f.note && <span className="block truncate text-sm text-muted">{f.note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+export function Setting({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid gap-x-10 gap-y-4 border-t border-line pt-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="font-semibold tracking-tight">{title}</h2>
+        <div className="mt-1.5 text-sm leading-6 text-muted">{note}</div>
+      </div>
+      <Card className="min-w-0 p-5 sm:p-6">{children}</Card>
+    </section>
   );
 }
 
