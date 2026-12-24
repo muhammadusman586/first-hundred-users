@@ -7,6 +7,7 @@ import type { Issue } from "@/lib/types";
 import type { Seat, Snapshot } from "@/lib/views";
 import { ArrowRight, ArrowUpRight, Ban, Check, CircleHelp, Equal, Info, Plus } from "lucide-react";
 import { Avatar } from "./Avatar";
+import { Fold } from "./Fold";
 import { button, Card, Empty, IconTile, Meter, PageHeader } from "./ui";
 import { pageName } from "./words";
 
@@ -258,7 +259,7 @@ export function Comparison({ before, after, groups, changed }: Result) {
                   <h3 className="font-semibold">{title}</h3>
                   <p className="text-muted">{detail}</p>
                 </header>
-                <div className="divide-y divide-line">
+                <Fold section={key} folded={key === "still" && found.length > 1}>
                   {groups[key].map(({ before: a, after: b, coverage, candidates }) => {
                     const issue = b ?? a!;
                     return (
@@ -312,7 +313,7 @@ export function Comparison({ before, after, groups, changed }: Result) {
                       </article>
                     );
                   })}
-                </div>
+                </Fold>
               </section>
             ))}
           </Card>
