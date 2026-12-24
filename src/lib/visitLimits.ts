@@ -28,8 +28,9 @@ export async function withOwnerLock<T>(owner: string, work: (client: PoolClient)
   }
 }
 
-function retryTime(date: Date) {
-  return new Date(Math.ceil(date.getTime() / 60000) * 60000).toUTCString();
+function limited(error: string, date: Date) {
+  const retryAt = new Date(Math.ceil(date.getTime() / 60000) * 60000).toISOString();
+  return Response.json({ error, retryAt }, { status: 429 });
 }
 
 export async function startVisit(
@@ -89,14 +90,11 @@ export async function startVisit(
         429,
       );
     if (usage.count_reset && (!usage.spend_reset || usage.count_reset >= usage.spend_reset))
-      return problem(
-        `You’ve started ${dailyStarts} visits in 24 hours. Try again at ${retryTime(usage.count_reset)}.`,
-        429,
-      );
+      return limited(`You’ve started ${dailyStarts} visits in 24 hours.`, usage.count_reset);
     if (usage.spend_reset)
-      return problem(
-        `This visit would exceed your $${cap} spending limit for 24 hours. Try again at ${retryTime(usage.spend_reset)}.`,
-        429,
+      return limited(
+        `This visit would exceed your $${cap} spending limit for 24 hours.`,
+        usage.spend_reset,
       );
     const run = await create(client);
     return run
