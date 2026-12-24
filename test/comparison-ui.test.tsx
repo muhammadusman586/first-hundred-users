@@ -1,3 +1,4 @@
+import { Replay } from "@/components/Replay";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import Loading from "@/app/run/[id]/compare/loading";
@@ -220,4 +221,14 @@ test("results and comparisons split final sends from completed goals", () => {
   expect(comparison).toContain("Completed: 2");
   expect(comparison).toContain("Before </span>Ready to send");
   expect(comparison).toContain("After </span>Completed");
+});
+
+test("replay keeps the stored rank in old links without calling it the displayed position", () => {
+  const visit = { ...data.seats[0], run_id: data.run.id, attempts: 1 };
+  const html = renderToStaticMarkup(
+    <Replay runId={data.run.id} visit={visit} steps={[]} host="example.com" start={1} issue="3" />,
+  );
+  expect(html).toContain("/run/run?issue=3#problems");
+  expect(html).toContain("Back to this problem");
+  expect(html).not.toContain("Back to problem 3");
 });

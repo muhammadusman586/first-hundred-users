@@ -17,6 +17,7 @@ export type VisitStatus = "waiting" | "visiting" | "reached" | "left" | "failed"
 export type Box = { x: number; y: number; w: number; h: number; vw: number; vh: number };
 
 export type Run = {
+  release_check_id?: string | null;
   source_visit?: string | null;
   source_issue?: string | null;
   changed_limit?: import("./limits").Change | null;

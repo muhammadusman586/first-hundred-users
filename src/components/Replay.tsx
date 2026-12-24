@@ -248,7 +248,7 @@ export function Replay({
         className="-ml-1 inline-flex min-h-10 items-center gap-2 px-1 text-sm text-muted hover:text-ink"
       >
         <ArrowLeft size={16} strokeWidth={1.75} />
-        {issue ? `Back to problem ${issue}` : host}
+        {issue ? "Back to this problem" : host}
       </Link>
       <div className="mt-3 flex items-start gap-4">
         <Avatar persona={p} status={visit.status} size={56} />

@@ -3,22 +3,24 @@ import { visitMessage } from "@/lib/visitMessage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeftRight, RotateCcw } from "lucide-react";
+import { ArrowLeftRight, Bookmark, RotateCcw } from "lucide-react";
 import { useSiteProof } from "./SiteProofStep";
 import { button } from "./ui";
 import { people } from "./words";
 import type { Run } from "@/lib/types";
 
-export function VisitAgain({ run }: { run: Run }) {
+export function useRepeat(id: string, saved = false) {
   const router = useRouter();
-  const proof = useSiteProof("Visit again");
+  const proof = useSiteProof(saved ? "Run again" : "Visit again");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function repeat() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/runs/${run.id}/again`, { method: "POST" });
+      const response = await fetch(`/api/runs/${id}/again${saved ? "?source=check" : ""}`, {
+        method: "POST",
+      });
       const result = await response.json();
       if (proof.required(result)) {
         setBusy(false);
@@ -32,6 +34,53 @@ export function VisitAgain({ run }: { run: Run }) {
     }
     setBusy(false);
   }
+  return { busy, repeat, step: proof.step, error };
+}
+
+function SaveCheck({ run }: { run: Run }) {
+  const [saved, setSaved] = useState(Boolean(run.release_check_id));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/release-checks/${run.id}`, { method: "POST" });
+      if (response.ok) {
+        setSaved(true);
+        router.refresh();
+      } else setError((await response.json()).error || "Could not save the release check.");
+    } catch {
+      setError("Could not save the release check. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  if (saved)
+    return (
+      <Link className={button.quiet} href="/app#release-checks">
+        <Bookmark size={16} aria-hidden />
+        Saved in release checks
+      </Link>
+    );
+  return (
+    <>
+      <button type="button" className={button.quiet} onClick={save} disabled={saving}>
+        <Bookmark size={16} aria-hidden />
+        {saving ? "Saving…" : "Save as release check"}
+      </button>
+      {error && (
+        <p role="alert" className="basis-full text-sm text-bad">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function VisitAgain({ run }: { run: Run }) {
+  const { busy, repeat, step, error } = useRepeat(run.id);
   return (
     <div
       id="visit-again"
@@ -42,6 +91,7 @@ export function VisitAgain({ run }: { run: Run }) {
         · ${run.budget.toFixed(2)} AI limit ·{" "}
         {run.may_submit ? "Forms may be sent again" : "No forms sent"}
       </p>
+      {run.crowd > 1 && <SaveCheck run={run} />}
       {run.previous_id && (
         <Link className={button.quiet} href={`/run/${run.id}/compare`}>
           <ArrowLeftRight size={16} aria-hidden />
@@ -52,7 +102,7 @@ export function VisitAgain({ run }: { run: Run }) {
         <RotateCcw size={16} aria-hidden />
         {busy ? "Sending…" : "Visit again"}
       </button>
-      {proof.step}
+      {step}
       {error && (
         <p role="alert" className="min-w-0 basis-full wrap-anywhere text-sm text-bad">
           {error}
