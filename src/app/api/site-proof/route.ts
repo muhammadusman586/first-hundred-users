@@ -16,5 +16,5 @@ export async function POST(request: Request) {
   } catch {
     return problem("Enter your website address.", 400);
   }
-  return (await requireProof(owner, url)) ?? Response.json({ verified: true });
+  return (await requireProof(owner, url, "check")) ?? Response.json({ verified: true });
 }

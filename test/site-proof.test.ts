@@ -28,22 +28,26 @@ vi.mock("node:dns/promises", async (original) => {
             { address: "93.184.216.34", family: 4 },
             { address: "10.1.2.3", family: 4 },
           ]
-        : [{ address: "93.184.216.34", family: 4 }],
+        : [{ address: host === "www.example.com" ? "93.184.216.35" : "93.184.216.34", family: 4 }],
     Resolver: class {
       resolveTxt = net.txt;
+    },
+  };
+});
+vi.mock("node:http", async (original) => {
+  const actual = await original<typeof import("node:http")>();
+  return {
+    ...actual,
+    request(options: RequestOptions, callback: Parameters<typeof actual.request>[2]) {
+      net.requests.push(options);
+      return actual.request({ ...options, hostname: "127.0.0.1", port: net.port }, callback);
     },
   };
 });
 vi.mock("node:https", async (original) => {
   const actual = await original<typeof import("node:https")>();
   const http = await import("node:http");
-  return {
-    ...actual,
-    request(options: RequestOptions, callback: Parameters<typeof http.request>[2]) {
-      net.requests.push(options);
-      return http.request({ ...options, hostname: "127.0.0.1", port: net.port }, callback);
-    },
-  };
+  return { ...actual, request: http.request };
 });
 
 const owner = "user_site_proof";
@@ -53,7 +57,16 @@ const request = (body: unknown) =>
   new Request("http://localhost/api/runs", { method: "POST", body: JSON.stringify(body) });
 let status = 404;
 let body = "";
-const server = createServer((_, res) => {
+const heads: Array<number | string> = [];
+const server = createServer((req, res) => {
+  if (req.method === "HEAD") {
+    const result = heads.shift() ?? 200;
+    if (result === 0) return;
+    if (typeof result === "string") res.writeHead(302, { location: result });
+    else res.writeHead(result);
+    res.end();
+    return;
+  }
   if (status === 0) return;
   res.writeHead(status, { location: "https://other.example/" });
   res.end(body);
@@ -68,6 +81,7 @@ beforeEach(() => {
   vi.stubEnv("PRACTICE_HOSTS", "");
   vi.stubEnv("KEY_SECRET", randomBytes(32).toString("hex"));
   net.txt.mockReset().mockResolvedValue([]);
+  heads.length = 0;
   net.requests.length = 0;
   status = 404;
   body = "";
@@ -81,7 +95,7 @@ test("codes are scoped to the account, protocol, hostname and effective port", a
   net.txt.mockResolvedValue([[code.slice(0, 10), code.slice(10)]]);
   expect(await requireProof(owner, url)).toBeUndefined();
   expect(net.txt).toHaveBeenCalledWith("_fhu.shop.example");
-  expect(net.requests).toHaveLength(0);
+  expect(net.requests.map((r) => r.method)).toEqual(["HEAD"]);
   expect((await requireProof("user_other", url))?.status).toBe(428);
   for (const host of [
     "example:8443",
@@ -174,6 +188,13 @@ test.each(["new", "again", "retry"])("%s checks fresh proof before every start",
     net.txt.mockResolvedValue([[instructions("other", url).code]]);
     expect((await start()).status).toBe(428);
     net.txt.mockResolvedValue([[instructions(owner, url).code]]);
+    heads.push("https://www.shop.example/");
+    const denied = await start();
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toEqual({
+      error: "This address sends visitors to https://www.shop.example. Use that address instead.",
+      redirectUrl: "https://www.shop.example",
+    });
     const ok = await start();
     expect(ok.status).toBe(201);
     await db().query("delete from runs where id = $1", [(await ok.json()).id]);
@@ -184,3 +205,67 @@ test.each(["new", "again", "retry"])("%s checks fresh proof before every start",
     await db().query("delete from api_keys where owner_id = $1", [owner]);
   }
 });
+
+test.each([
+  ["https://example.com", "https://www.example.com"],
+  ["http://example.com", "https://example.com"],
+  ["https://example.com", "https://example.com:8443"],
+])("a redirect from %s to %s needs separate proof", async (from, to) => {
+  const start = new URL("/shop?q=a#item", from);
+  net.txt.mockResolvedValue([[instructions(owner, start).code]]);
+  heads.push("/local", to);
+  const response = await requireProof(owner, start);
+  expect(await response?.json()).toEqual({
+    error: `This address sends visitors to ${to}. Use that address instead.`,
+    redirectUrl: to,
+  });
+  expect(net.txt).not.toHaveBeenCalled();
+  expect(net.requests.map((r) => r.path)).toEqual(["/shop?q=a", "/local", "/"]);
+  for (const req of net.requests) expect(req).toMatchObject({ method: "HEAD", agent: false });
+  expect(net.requests.map((req) => req.hostname)).toEqual([
+    "93.184.216.34",
+    "93.184.216.34",
+    new URL(to).hostname === "www.example.com" ? "93.184.216.35" : "93.184.216.34",
+  ]);
+  expect(net.requests.at(-1)?.headers).toMatchObject({ host: new URL(to).host });
+  expect((await requireProof(owner, new URL(to)))?.status).toBe(428);
+});
+
+test.each([
+  "http://127.0.0.1:5612",
+  "https://mixed.example",
+  "http://169.254.169.254",
+  "https://[::1]",
+  "file:///tmp/test",
+  "https://a:b@shop.example",
+])("never connect to unsafe redirect %s", async (location) => {
+  vi.stubEnv("PRACTICE_HOSTS", "127.0.0.1:5612");
+  heads.push(location);
+  const denied = await requireProof(owner, url);
+  expect(denied?.status).toBe(400);
+  expect(await denied?.json()).toEqual({ error: expect.stringContaining("redirects") });
+  expect(net.requests).toHaveLength(1);
+  expect(net.txt).not.toHaveBeenCalled();
+});
+
+test("redirect loops stop before the same page is requested twice", async () => {
+  heads.push("/next", url.href + "#fragment");
+  expect((await (await requireProof(owner, url))?.json()).error).toContain("loop");
+  expect(net.requests).toHaveLength(2);
+  heads.push("/1", "/2", "/3", "/4", "/5");
+  expect((await (await requireProof(owner, url))?.json()).error).toContain("Too many");
+  expect(net.requests).toHaveLength(7);
+});
+
+test.each([0, 403, 405, 503])(
+  "a slow or refused probe (%i) still checks ownership",
+  async (status) => {
+    heads.push(status);
+    net.txt.mockResolvedValue([[instructions(owner, url).code]]);
+    expect(await requireProof(owner, url)).toBeUndefined();
+    expect(net.txt).toHaveBeenCalledOnce();
+    heads.push(405);
+    net.txt.mockResolvedValue([]);
+    expect((await requireProof(owner, url))?.status).toBe(428);
+  },
+);

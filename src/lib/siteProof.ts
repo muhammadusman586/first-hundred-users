@@ -1,9 +1,8 @@
 import { createHmac, hkdfSync } from "node:crypto";
 import { Resolver } from "node:dns/promises";
-import { request as http } from "node:http";
-import { request as https } from "node:https";
 import { isIP } from "node:net";
-import { isPrivate, practiceSite, publicAddress } from "./guard";
+import { practiceSite } from "./guard";
+import { pinnedAddress, pinnedRequest, redirectProblem } from "./siteProbe";
 import { secret } from "./vault";
 import { problem } from "./http";
 
@@ -46,71 +45,41 @@ async function checkDns({ record, code }: SiteProof) {
 
 type FileResult = "verified" | "wrong" | "missing" | "unreachable" | "redirect";
 
-function checkFile(url: URL, address: string, code: string) {
-  return new Promise<FileResult>((resolve) => {
-    const request = url.protocol === "https:" ? https : http;
-    const req = request(
-      {
-        hostname: address,
-        port: url.port || (url.protocol === "https:" ? 443 : 80),
-        servername: isIP(url.hostname.replace(/^\[|\]$/g, "")) ? "" : url.hostname,
-        path: file,
-        agent: false,
-        headers: { host: url.host, "cache-control": "no-cache" },
-        maxHeaderSize: 8192,
-        signal: AbortSignal.timeout(3000),
-      },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        res.on("error", () => resolve("unreachable"));
-        if (status !== 200) {
-          resolve(
-            status === 404 ? "missing" : status >= 300 && status < 400 ? "redirect" : "unreachable",
-          );
-          res.destroy();
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let size = 0;
-        res.on("data", (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > maxBytes) {
-            resolve("wrong");
-            res.destroy();
-          } else chunks.push(chunk);
-        });
-        res.on("end", () =>
-          resolve(Buffer.concat(chunks).toString().trim() === code ? "verified" : "wrong"),
-        );
-      },
-    );
-    req.on("error", () => resolve("unreachable"));
-    req.end();
-  });
-}
-
-async function pinnedAddress(url: URL) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function checkFile(url: URL, address: string, code: string): Promise<FileResult> {
+  const res = await pinnedRequest(new URL(file, url), address, "GET", AbortSignal.timeout(3000));
   try {
-    return await Promise.race([
-      publicAddress(url),
-      new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), 2500);
-      }),
-    ]);
+    const status = res.statusCode ?? 0;
+    if (status !== 200)
+      return status === 404
+        ? "missing"
+        : status >= 300 && status < 400
+          ? "redirect"
+          : "unreachable";
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of res) {
+      size += chunk.length;
+      if (size > maxBytes) return "wrong";
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString().trim() === code ? "verified" : "wrong";
   } finally {
-    clearTimeout(timer);
+    res.destroy();
   }
 }
 
-export async function requireProof(owner: string, url: URL) {
+export async function requireProof(owner: string, url: URL, mode: "visit" | "check" = "visit") {
   if (practiceSite(url)) return;
   const address = await pinnedAddress(url);
-  if (!address || !isIP(address) || isPrivate(address))
+  if (!address)
     return problem(
       "Visitors can't reach that address. It has to be a website on the public internet.",
       400,
     );
+  if (mode === "visit") {
+    const redirected = await redirectProblem(url, address);
+    if (redirected) return redirected;
+  }
   let proof: SiteProof;
   try {
     proof = instructions(owner, url);
