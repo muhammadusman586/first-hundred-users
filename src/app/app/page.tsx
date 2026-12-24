@@ -1,3 +1,5 @@
+import { ReleaseChecks } from "@/components/ReleaseChecks";
+import { releaseChecks } from "@/lib/releaseChecks";
 import { requireAccount } from "@/lib/account";
 import { CircleCheck, DoorOpen, Footprints, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
@@ -14,7 +16,7 @@ import {
 import { SetupGuide } from "@/components/dash/SetupGuide";
 import { keyStatus } from "@/lib/keys";
 import { Stat } from "@/components/ui";
-import { latest, only, problems, share, sites, trips, type Trip } from "@/lib/overview";
+import { latest, only, problems, share, siteOf, sites, trips, type Trip } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
@@ -25,8 +27,20 @@ export default async function Overview({
   searchParams: Promise<{ site?: string }>;
 }) {
   const owner = await requireAccount();
-  const everything = await trips(owner);
-  const { site } = await searchParams;
+  const [everything, saved, { site }] = await Promise.all([
+    trips(owner),
+    releaseChecks(owner),
+    searchParams,
+  ]);
+  const checks = site ? saved.filter((c) => siteOf(c.url) === site) : saved;
+  const panel = <ReleaseChecks checks={checks} />;
+  const filter = (
+    <SiteFilter
+      sites={[...new Set([...sites(everything), ...saved.map((c) => siteOf(c.url))])]}
+      site={site}
+      base="/app"
+    />
+  );
   const all = only(everything, site);
   const title = (
     <Title note="How AI visitors got on with your websites, and what to fix first.">Overview</Title>
@@ -34,6 +48,7 @@ export default async function Overview({
   const active = (trip: Trip) => trip.status === "visiting" || trip.status === "reading";
   const firstVisit =
     !site &&
+    !saved.length &&
     !everything.some(
       (trip) =>
         trip.status === "done" || (!active(trip) && trip.guests.some((guest) => guest.page)),
@@ -45,7 +60,9 @@ export default async function Overview({
     return (
       <div className="grid gap-6">
         {title}
-        {guide ?? <NoVisits />}
+        {filter}
+        {!checks.length && (guide ?? <NoVisits />)}
+        {panel}
       </div>
     );
   const found = await problems(owner, all);
@@ -59,7 +76,7 @@ export default async function Overview({
     <div className="stagger grid gap-5">
       {title}
       {guide}
-      <SiteFilter sites={sites(everything)} site={site} base="/app" />
+      {filter}
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <Stat
           icon={Footprints}
@@ -94,6 +111,7 @@ export default async function Overview({
           note={`${blockers} made someone leave`}
         />
       </div>
+      {panel}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <Panel
           title="Who got there, visit by visit"
