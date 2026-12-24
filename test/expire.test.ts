@@ -217,3 +217,18 @@ test("one folder that cannot be deleted does not stop the others", async () => {
   await expireShots();
   expect(existsSync(stuck.file)).toBe(false);
 });
+
+test("the current retention applies to eligible finished visits and records the choice at cleanup", async () => {
+  const due = await finished("2 days");
+  const other = await finished("2 days");
+  await db().query("update runs set owner_id='user_OtherShot' where id=$1", [other.id]);
+  await db().query("insert into preferences(owner_id,shot_days) values ($1,1)", [owner]);
+  try {
+    await expireShots();
+    expect(await saved(due.visit)).toBe(0);
+    expect(await saved(other.visit)).toBe(1);
+  } finally {
+    await db().query("delete from preferences where owner_id=$1", [owner]);
+  }
+  expect((await (await open(due.visit)).json()).error).toContain("1 day.");
+});

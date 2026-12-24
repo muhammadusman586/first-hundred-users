@@ -134,3 +134,10 @@ create table if not exists release_checks (
 create unique index if not exists release_checks_unique on release_checks (owner_id, md5(url), goal);
 alter table runs add column if not exists release_check_id uuid references release_checks(id) on delete set null;
 create index if not exists runs_release_recent on runs (release_check_id, created_at desc) where release_check_id is not null;
+
+create table if not exists preferences (
+  owner_id text primary key,
+  crowd integer not null default 5 check (crowd in (5,10,25,50,100)),
+  shot_days integer not null default 14 check (shot_days in (1,7,14))
+);
+alter table runs add column if not exists shots_deleted_after integer;
