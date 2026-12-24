@@ -7,6 +7,7 @@ import {
   Flag,
   Footprints,
   House,
+  Square,
   Trash2,
   TriangleAlert,
   Users,
@@ -119,7 +120,8 @@ export function Crowd({ first }: { first: Snapshot }) {
     if (!response?.ok) setError(sorry);
     return response?.ok;
   }
-  const stop = () => ask("/stop", "POST", "Could not send them home. Try again.");
+  const goHome = () => ask("/stop?only=visitors", "POST", "Could not send them home. Try again.");
+  const stop = () => ask("/stop", "POST", "Could not stop this visit. Try again.");
   const remove = async () => {
     if (await ask("", "DELETE", "Could not delete this visit. Try again.")) {
       router.push("/app/visits");
@@ -162,18 +164,24 @@ export function Crowd({ first }: { first: Snapshot }) {
         actions={
           <>
             {active && (
-              <button type="button" onClick={stop} disabled={busy} className={button.quiet}>
+              <button type="button" onClick={goHome} disabled={busy} className={button.quiet}>
                 <House size={16} strokeWidth={1.75} />
                 Send everyone home
               </button>
             )}
-            {(!live || closing) && !sure && (
+            {run.status === "reading" && (
+              <button type="button" onClick={stop} disabled={busy} className={button.quiet}>
+                <Square size={16} strokeWidth={1.75} />
+                Stop
+              </button>
+            )}
+            {(!live || back) && !sure && (
               <button type="button" onClick={() => setSure(true)} className={button.quiet}>
                 <Trash2 size={16} strokeWidth={1.75} />
                 Delete
               </button>
             )}
-            {(!live || closing) && sure && (
+            {(!live || back) && sure && (
               <>
                 <button
                   type="button"

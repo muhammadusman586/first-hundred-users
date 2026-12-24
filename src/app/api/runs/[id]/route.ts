@@ -23,7 +23,7 @@ export async function DELETE(request: Request, { params }: Context) {
   const { id } = await params;
   if (!isId(id) || !(await getRun(owner, id))) return problem("Not found", 404);
   const gone = await rows(
-    `delete from runs where id = $1 and owner_id=$2 and (status in ('done', 'stopped', 'failed')
+    `delete from runs where id = $1 and owner_id=$2 and (status in ('reading', 'done', 'stopped', 'failed')
       or (status = 'visiting' and not exists (select 1 from visits where run_id = runs.id and status in ('waiting', 'visiting')))) returning id`,
     [id, owner],
   );
