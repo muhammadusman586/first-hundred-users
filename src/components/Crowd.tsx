@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { breakdown } from "@/lib/outcomes";
 import { successRule } from "@/lib/policy";
 import type { Seat, Snapshot } from "@/lib/views";
@@ -25,6 +25,7 @@ import { Journey } from "./Journey";
 import { LimitPair, pairTitle } from "./LimitPair";
 import { LiveWall } from "./LiveWall";
 import { button, Card, CardTitle, Chip, Empty, Meter, PageHeader, Skeleton, Stat } from "./ui";
+import { useConfirm } from "./useConfirm";
 import { useRun } from "./useRun";
 import { VisitAgain } from "./VisitAgain";
 import { Visitors } from "./Visitors";
@@ -54,7 +55,8 @@ export function Crowd({ first }: { first: Snapshot }) {
   } = useRun(first);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState(false);
+  const confirm = useConfirm(busy);
+  const title = useRef<HTMLSpanElement>(null);
   const [error, setError] = useState("");
   const count = (status: Seat["status"]) => seats.filter((s) => s.status === status).length;
   const reached = count("reached"),
@@ -121,9 +123,14 @@ export function Crowd({ first }: { first: Snapshot }) {
     if (!response?.ok) setError(sorry);
     return response?.ok;
   }
-  const goHome = () => ask("/stop?only=visitors", "POST", "Could not send them home. Try again.");
-  const stop = () => ask("/stop", "POST", "Could not stop this visit. Try again.");
+  const settle = async (path: string, sorry: string) => {
+    const ok = await ask(path, "POST", sorry);
+    if (ok) title.current?.focus();
+  };
+  const goHome = () => settle("/stop?only=visitors", "Could not send them home. Try again.");
+  const stop = () => settle("/stop", "Could not stop this visit. Try again.");
   const remove = async () => {
+    if (!confirm.settled()) return;
     if (await ask("", "DELETE", "Could not delete this visit. Try again.")) {
       router.push("/app/visits");
       router.refresh();
@@ -148,7 +155,11 @@ export function Crowd({ first }: { first: Snapshot }) {
             </Chip>
           </>
         }
-        title={<span aria-live="polite">{headline}</span>}
+        title={
+          <span ref={title} tabIndex={-1} aria-live="polite" className="outline-none">
+            {headline}
+          </span>
+        }
         note={
           empty ? (
             run.goal
@@ -176,17 +187,23 @@ export function Crowd({ first }: { first: Snapshot }) {
                 Stop
               </button>
             )}
-            {(!live || back) && !sure && (
-              <button type="button" onClick={() => setSure(true)} className={button.quiet}>
+            {(!live || back) && !confirm.asking && (
+              <button
+                type="button"
+                ref={confirm.opener}
+                onClick={confirm.ask}
+                className={button.quiet}
+              >
                 <Trash2 size={16} strokeWidth={1.75} />
                 Delete
               </button>
             )}
-            {(!live || back) && sure && (
+            {(!live || back) && confirm.asking && (
               <>
                 <button
                   type="button"
-                  onClick={() => setSure(false)}
+                  ref={confirm.safe}
+                  onClick={confirm.cancel}
                   disabled={busy}
                   className={button.quiet}
                 >
@@ -194,7 +211,6 @@ export function Crowd({ first }: { first: Snapshot }) {
                 </button>
                 <button
                   type="button"
-                  autoFocus
                   onClick={remove}
                   disabled={busy}
                   className={`${button.quiet} text-bad`}
