@@ -19,3 +19,6 @@ export async function expireShots() {
     }
   }
 }
+
+export const expireSiteVisits = () =>
+  db().query("delete from site_visits where created_at <= now() - interval '24 hours'");

@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
 import { db, rows } from "./db";
+import { practiceSite } from "./guard";
 import { problem } from "./http";
-import { dailyStarts, maxDailyCents } from "./policy";
+import { dailyStarts, maxDailyCents, siteStarts } from "./policy";
 import { wakeWorkers } from "./wake";
 
 export async function dailyLimit(owner: string) {
@@ -33,8 +34,22 @@ function limited(error: string, date: Date) {
   return Response.json({ error, retryAt }, { status: 429 });
 }
 
+export const siteName = (url: URL) => url.hostname.replace(/\.$/, "").replace(/^www\./, "");
+
+async function siteReset(client: PoolClient, site: string) {
+  await client.query("select pg_advisory_xact_lock(hashtextextended($1,0))", ["site:" + site]);
+  const { rows } = await client.query<{ expires: Date }>(
+    `select created_at + interval '24 hours' as expires from site_visits
+      where site = $1 and created_at > statement_timestamp() - interval '24 hours'
+      order by created_at desc offset $2 limit 1`,
+    [site, siteStarts - 1],
+  );
+  return rows[0]?.expires;
+}
+
 export async function startVisit(
   owner: string,
+  url: URL,
   budget: number,
   create: (client: PoolClient) => Promise<{ id: string } | undefined>,
 ) {
@@ -96,7 +111,15 @@ export async function startVisit(
         `This visit would exceed your $${cap} spending limit for 24 hours.`,
         usage.spend_reset,
       );
+    const site = practiceSite(url) ? undefined : siteName(url);
+    const reset = site && (await siteReset(client, site));
+    if (reset)
+      return limited(
+        `This website has had ${siteStarts} visits in 24 hours, the most we allow from everyone together.`,
+        reset,
+      );
     const run = await create(client);
+    if (run && site) await client.query("insert into site_visits (site) values ($1)", [site]);
     return run
       ? Response.json({ id: run.id }, { status: 201 })
       : problem("Original visit unavailable.", 409);

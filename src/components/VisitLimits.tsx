@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { dailyStarts, maxDailyCents } from "@/lib/policy";
+import { dailyStarts, maxDailyCents, siteStarts } from "@/lib/policy";
 import { button, Card } from "./ui";
 
 export function VisitLimits({ initial }: { initial: number }) {
@@ -31,7 +31,8 @@ export function VisitLimits({ initial }: { initial: number }) {
       <h2 className="text-lg font-semibold tracking-tight">Visit limits</h2>
       <p className="mt-2 text-sm leading-6 text-ink-2">
         Start up to {dailyStarts} visits in any 24 hours, one at a time. Each repeat or retry counts
-        as a new visit.
+        as a new visit. One website can get up to {siteStarts} visits in 24 hours from everyone
+        together.
       </p>
       <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={save}>
         <label className="grid min-w-0 flex-1 basis-52 gap-2 text-sm font-medium">

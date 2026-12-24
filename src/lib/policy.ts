@@ -11,4 +11,5 @@ export const successRule = (maySubmit: boolean) =>
 export const shotDays = 14;
 
 export const dailyStarts = 10;
+export const siteStarts = 20;
 export const maxDailyCents = 1500;
