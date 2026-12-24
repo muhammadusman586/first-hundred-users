@@ -140,6 +140,7 @@ export function Issues({
               >
                 <button
                   type="button"
+                  id={`issue-${issue.id}`}
                   aria-expanded={on}
                   aria-controls={on ? "problem" : undefined}
                   onClick={(e) => pick(issue.rank, e.currentTarget)}

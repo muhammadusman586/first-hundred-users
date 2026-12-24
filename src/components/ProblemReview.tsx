@@ -21,10 +21,18 @@ export function useReviews(run: string, original: Issue[]) {
   async function mark(issue: Issue, choice: Review) {
     if (saving) return;
     const review = issue.review === choice ? null : choice;
+    function moveFocus(hidden: boolean) {
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        const target = hidden ? "#dismissed > summary" : `#issue-${issue.id}`;
+        document.querySelector<HTMLElement>(target)?.focus();
+      });
+    }
     setLast(issue.id);
     setSaving(issue.id);
     setFailed("");
     setChanges({ ...changes, [issue.id]: review });
+    if (choice === "dismissed") moveFocus(review === "dismissed");
     try {
       const response = await fetch(`/api/runs/${run}/review`, {
         method: "PUT",
@@ -36,6 +44,7 @@ export function useReviews(run: string, original: Issue[]) {
     } catch {
       setChanges(changes);
       setFailed(issue.id);
+      if (choice === "dismissed") moveFocus(issue.review === "dismissed");
     } finally {
       setSaving("");
     }
@@ -59,7 +68,11 @@ export function ProblemReview({ issue, reviews }: { issue: Issue; reviews: Revie
   return (
     <div className="mt-5 border-t border-line pt-4">
       <p className="mb-2 text-sm font-medium">Your review</p>
-      <div role="group" aria-label="Your review" className="flex flex-wrap gap-1.5">
+      <div
+        role="group"
+        aria-label="Your review"
+        className="grid grid-cols-[1fr_1.5fr_1fr] gap-1.5 sm:flex sm:flex-wrap"
+      >
         {marks.map((choice) => (
           <button
             key={choice}
@@ -67,7 +80,7 @@ export function ProblemReview({ issue, reviews }: { issue: Issue; reviews: Revie
             aria-pressed={issue.review === choice}
             aria-disabled={!!reviews.saving}
             onClick={() => reviews.mark(issue, choice)}
-            className="min-h-11 rounded-lg border border-line px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-tint aria-pressed:border-press aria-pressed:bg-press aria-pressed:text-press-ink"
+            className="min-h-11 rounded-lg border border-line px-1 text-xs font-medium text-ink-2 sm:px-3 sm:text-sm transition-colors hover:bg-tint aria-pressed:border-press aria-pressed:bg-press aria-pressed:text-press-ink"
           >
             {labels[choice]}
           </button>

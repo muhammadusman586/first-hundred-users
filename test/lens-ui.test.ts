@@ -324,7 +324,6 @@ async function reviewProblem(page: Page, id: string) {
   const choices = page.getByRole("group", { name: "Your review" });
   const confirm = choices.getByRole("button", { name: "Confirmed", exact: true });
   const cannot = choices.getByRole("button", { name: "Couldn't reproduce" });
-  const dismiss = choices.getByRole("button", { name: "Dismissed", exact: true });
   const mark = async (name: string) => {
     const response = page.waitForResponse((r) => r.url().endsWith("/review"));
     await choices.getByRole("button", { name, exact: true }).press("Enter");
@@ -335,8 +334,18 @@ async function reviewProblem(page: Page, id: string) {
       .waitFor({ state: "detached" });
   };
   await choices.waitFor();
-  for (const item of [confirm, cannot, dismiss])
-    expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const boxes = await choices.getByRole("button").evaluateAll((items) =>
+    items.map((item) => {
+      const { top, width, height } = item.getBoundingClientRect();
+      return [top, width, height];
+    }),
+  );
+  expect(boxes).toHaveLength(3);
+  for (const [top, width, height] of boxes) {
+    expect(top).toBe(boxes[0][0]);
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
   await mark("Confirmed");
   await page.reload();
   await confirm.waitFor();
@@ -352,6 +361,7 @@ async function reviewProblem(page: Page, id: string) {
   await mark("Dismissed");
   await page.getByText("All reported problems have been dismissed.").waitFor();
   expect(await page.getByText("Copy as bug report").count()).toBe(0);
+  await page.locator("#dismissed > summary:focus").waitFor();
   expect(await page.locator("#dismissed").getAttribute("open")).toBeNull();
   expect(
     await page
@@ -370,6 +380,7 @@ async function reviewProblem(page: Page, id: string) {
   const response = page.waitForResponse((r) => r.url().endsWith("/review"));
   await restore.press("Enter");
   expect((await response).status()).toBe(204);
+  await page.locator("#problems button[aria-expanded]:focus").waitFor();
   await page.goto(app + "/run/" + id + "?issue=1");
   await confirm.waitFor();
   expect(await confirm.getAttribute("aria-pressed")).toBe("false");
