@@ -1,17 +1,5 @@
 "use client";
-import {
-  CircleAlert,
-  CircleCheck,
-  Coins,
-  DoorOpen,
-  Flag,
-  Footprints,
-  House,
-  Square,
-  Trash2,
-  TriangleAlert,
-  Users,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, Footprints, House, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -26,7 +14,9 @@ import { Issues } from "./Issues";
 import { Journey } from "./Journey";
 import { LimitPair, pairTitle } from "./LimitPair";
 import { LiveWall } from "./LiveWall";
-import { button, Card, CardTitle, Chip, Empty, Meter, PageHeader, Skeleton, Stat } from "./ui";
+import { OnTheWay } from "./OnTheWay";
+import { Problem } from "./Problem";
+import { button, Card, CardTitle, Chip, Empty, Facts, PageHeader } from "./ui";
 import { useConfirm } from "./useConfirm";
 import { useRun } from "./useRun";
 import { VisitAgain } from "./VisitAgain";
@@ -83,6 +73,7 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
   const reviews = useReviews(run.id, issues);
   const activeProblems = reviews.issues.filter(activeIssue);
   const leavers = activeProblems.filter((i) => i.stopped > 0).length;
+  const host = new URL(run.url).host;
   const been = seats.filter((s) => s.steps > 0).length;
 
   const active = run.status === "visiting" && inside + waiting > 0;
@@ -110,7 +101,7 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
       : single
         ? pairTitle(seats[0], single)
         : active
-          ? inside + reached + left === 0
+          ? !been && reached + left === 0
             ? "Visitors are on their way"
             : `${inside} inside, ${seats.length - inside - waiting} of ${run.crowd} finished`
           : back
@@ -152,7 +143,7 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
               rel="noreferrer"
               className="-my-2 py-2 tracking-normal text-ink-2 normal-case underline decoration-line underline-offset-4 hover:decoration-ink"
             >
-              {new URL(run.url).host}
+              {host}
             </a>
             <Chip mood={moods[run.status]} live={live && !closing}>
               {closing ? "Wrapping up" : states[run.status]}
@@ -169,11 +160,14 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
             run.goal
           ) : (
             <>
-              {run.goal}{" "}
-              <span className="block text-sm">
-                {successRule(run.may_submit)}
-                {single && ` · AI cost $${run.cost.toFixed(2)}`}
-              </span>
+              {run.goal}
+              {single && ` · AI cost $${run.cost.toFixed(2)}`}
+              <details className="text-sm">
+                <summary className="inline-flex min-h-8 items-center underline decoration-line underline-offset-4 hover:text-ink max-sm:min-h-11">
+                  What counts as getting there?
+                </summary>
+                <p className="pb-1 text-ink-2">{successRule(run.may_submit)}</p>
+              </details>
             </>
           )
         }
@@ -196,7 +190,7 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
                 type="button"
                 ref={confirm.opener}
                 onClick={confirm.ask}
-                className={button.quiet}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-tint-strong hover:text-bad max-sm:-ml-3 max-sm:min-h-11"
               >
                 <Trash2 size={16} strokeWidth={1.75} />
                 Delete
@@ -237,10 +231,9 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
           Lost touch with the visitors. Trying again.
         </p>
       )}
-      {away && live && !lost && (
+      {away && active && been > 0 && !lost && (
         <p role="status" className="mt-4 text-sm text-ok">
-          Visitors are offline right now. Your visit will{" "}
-          {inside + reached + left ? "carry on" : "start"} when they are back.
+          Visitors are offline right now. Your visit will carry on when they are back.
         </p>
       )}
     </>
@@ -263,7 +256,7 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
         run.problem && (
           <Card role="alert" className="mt-6 flex items-start gap-3 p-4 text-ink-2">
             <CircleAlert size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-bad" />
-            {run.problem}
+            <Problem text={run.problem} />
           </Card>
         )
       )}
@@ -276,116 +269,74 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
           <p className="mt-5 text-muted">The original replay is no longer available.</p>
         ))}
 
-      {!single && (
-        <div className="stagger mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-6 lg:grid-cols-5">
-          <Stat
-            className="md:col-span-3 lg:col-span-1"
-            icon={Flag}
-            tone="green"
-            label="Got there"
-            note={
-              reached ? (
-                <span className="whitespace-pre-line">{breakdown(seats, "\n")}</span>
-              ) : undefined
-            }
-            value={reached}
-            of={run.crowd}
-          >
-            <Meter parts={[{ value: reached, mood: "good" }]} max={run.crowd} />
-          </Stat>
-          <Stat
-            className="md:col-span-3 lg:col-span-1"
-            icon={DoorOpen}
-            tone="rose"
-            label="Gave up"
-            value={left}
-            of={run.crowd}
-            note={
-              worst?.n > 1 ? (
-                <>
-                  Most on <span className="break-words">{pageName(worst.page)}</span>
-                </>
-              ) : undefined
-            }
-          />
-          {live ? (
-            <Stat
-              className="md:col-span-2 lg:col-span-1"
-              icon={Users}
-              tone="orange"
-              label="Inside now"
-              value={inside}
-              note={
-                waiting ? `${waiting} still to come` : back ? undefined : "Everyone has arrived"
-              }
-            />
-          ) : (
-            <Stat
-              className="md:col-span-2 lg:col-span-1"
-              icon={TriangleAlert}
-              tone="orange"
-              label="Problems"
-              value={issues.length || run.status === "done" ? activeProblems.length : "–"}
-              note={
-                leavers
-                  ? `${leavers} were the last snag before leaving`
-                  : !issues.length && run.status !== "done" && been
-                    ? "Notes not read"
-                    : undefined
-              }
-            />
-          )}
-          <Stat
-            className="md:col-span-2 lg:col-span-1"
-            icon={Footprints}
-            tone="amber"
-            label="Typical visit"
-            value={walked.length ? Math.round(middle) : "–"}
-            note={
-              walked.length > 1
-                ? `steps, from ${walked[0]} to ${walked[walked.length - 1]}`
-                : walked.length
-                  ? "steps"
-                  : undefined
-            }
-          />
-          <Stat
-            className="col-span-2 lg:col-span-1"
-            icon={Coins}
-            tone="green"
-            label="AI cost"
-            value={`$${run.cost.toFixed(2)}`}
-            note={been ? `$${(run.cost / been).toFixed(3)} a visitor` : undefined}
+      {!single && been > 0 && (
+        <div className="mt-6">
+          <Facts
+            facts={[
+              {
+                label: "Got there",
+                value: `${reached}/${run.crowd}`,
+                note: reached ? (
+                  <span className="whitespace-pre-line">{breakdown(seats, "\n")}</span>
+                ) : undefined,
+              },
+              {
+                label: "Gave up",
+                value: `${left}/${run.crowd}`,
+                note: worst?.n > 1 ? `Most on ${pageName(worst.page)}` : undefined,
+              },
+              active
+                ? {
+                    label: "Inside now",
+                    value: inside,
+                    note: waiting ? `${waiting} still to come` : undefined,
+                  }
+                : {
+                    label: "Problems",
+                    value: issues.length || run.status === "done" ? activeProblems.length : "–",
+                    note: leavers
+                      ? `${leavers} made someone leave`
+                      : back
+                        ? "Being listed"
+                        : !issues.length && run.status !== "done"
+                          ? "Notes not read"
+                          : undefined,
+                  },
+              {
+                label: "AI cost",
+                value: `$${run.cost.toFixed(2)}`,
+                note: `$${(run.cost / been).toFixed(3)} a visitor`,
+              },
+            ]}
           />
         </div>
       )}
-      {run.status === "done" && !single && <VisitAgain run={run} limited={crowdLimited} />}
 
       <div className="stagger mt-5 grid gap-5">
-        {active && <LiveWall seats={seats} runId={run.id} />}
-        {back && (
-          <Card role="status" className="p-5 sm:p-6">
-            <CardTitle note="Turning what they said into a list of fixes">
-              Reading their notes
-            </CardTitle>
-            <div className="mt-5 grid gap-3">
-              {[1, 2, 3].map((n) => (
-                <Skeleton key={n} className="h-16" />
-              ))}
-            </div>
-          </Card>
+        {active && been > 0 && <LiveWall seats={seats} runId={run.id} />}
+        {(back || (active && !been)) && (
+          <OnTheWay
+            at={back ? "reading" : "opening"}
+            host={host}
+            since={run.created_at}
+            away={away && !lost}
+          />
         )}
         {!live && issues.length > 0 && (
           <Issues reviews={reviews} issues={activeProblems} seats={seats} run={run} />
         )}
         {run.status === "done" && !issues.length && !single && (
           <Empty
-            icon={CircleCheck}
-            tone="green"
-            title="No problems reported"
-            note="AI visitors miss things, so try it with a real person too."
+            icon={reached ? CircleCheck : Footprints}
+            title={reached ? "No problems reported" : "Nobody got there"}
+            note={
+              reached
+                ? "AI visitors miss things, so try it with a real person too."
+                : "Their notes don’t say why. Pick a visitor below to see where they stopped."
+            }
           />
         )}
+        {run.status === "done" && !single && <VisitAgain run={run} limited={crowdLimited} />}
         {(run.status === "stopped" || run.status === "failed") && !issues.length && left > 0 && (
           <LastWords seats={seats} runId={run.id} />
         )}
@@ -395,7 +346,19 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
             {split && <Groups seats={seats} />}
           </div>
         )}
-        {seats.length > 0 && !single && <Visitors seats={seats} runId={run.id} />}
+        {seats.length > 0 && !single && (
+          <Visitors
+            seats={seats}
+            runId={run.id}
+            note={
+              walked.length > 1
+                ? `Usually ${Math.round(middle)} steps, from ${walked[0]} to ${walked[walked.length - 1]}`
+                : been
+                  ? undefined
+                  : "Who is going"
+            }
+          />
+        )}
       </div>
     </>
   );
@@ -408,9 +371,13 @@ function RestartVisit({ run }: { run: Snapshot["run"] }) {
   );
   return (
     <Card className="mt-6 flex flex-wrap items-center justify-between gap-4 p-5">
-      <p role="status" className="min-w-0 flex-1 basis-64 text-sm text-ink-2">
-        {run.problem ?? "No steps were recorded. Start again with the same website and goal."}
-      </p>
+      <div role="status" className="min-w-0 flex-1 basis-64 text-sm text-ink-2">
+        <Problem
+          text={
+            run.problem ?? "No steps were recorded. Start again with the same website and goal."
+          }
+        />
+      </div>
       {billing ? (
         <a
           href="https://platform.openai.com/settings/organization/billing/overview"

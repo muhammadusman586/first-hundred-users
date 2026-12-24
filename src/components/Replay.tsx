@@ -25,7 +25,7 @@ import type { Step, Visit } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { Screen } from "./Screen";
 import { button, Card, Chip, Empty, IconTile, type Tone } from "./ui";
-import { limitsOf, pageName } from "./words";
+import { limitsOf, pageName, plainProblem } from "./words";
 
 const named = (target: string | null) =>
   !target
@@ -271,7 +271,9 @@ export function Replay({
         <IconTile icon={end.icon} tone={end.tone} />
         <div className="min-w-0 flex-1 basis-56">
           <h2 className="font-medium">{end.say(steps.length, visit)}</h2>
-          {visit.ending && <p className="mt-0.5 text-sm text-ink-2">{visit.ending}</p>}
+          {visit.ending && (
+            <p className="mt-0.5 text-sm text-ink-2">{plainProblem(visit.ending)}</p>
+          )}
         </div>
         {step && visit.status === "left" && (
           <button type="button" onClick={() => show(last)} className={button.quiet}>
@@ -284,7 +286,6 @@ export function Replay({
         <div className="mt-5">
           <Empty
             icon={Clapperboard}
-            tone="orange"
             title="Nothing recorded yet"
             note="Steps appear here once this visitor is inside."
           >

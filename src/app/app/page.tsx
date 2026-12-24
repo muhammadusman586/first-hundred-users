@@ -83,7 +83,6 @@ export default async function Overview({
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <Stat
           icon={Footprints}
-          tone="orange"
           label="Visits"
           href={`/app/visits${query}`}
           value={all.length}
@@ -91,7 +90,6 @@ export default async function Overview({
         />
         <Stat
           icon={CircleCheck}
-          tone="green"
           label="Got there"
           href={`/app/visitors${query}`}
           value={`${share(reached, reached + gaveUp)}%`}
@@ -99,7 +97,6 @@ export default async function Overview({
         />
         <Stat
           icon={DoorOpen}
-          tone="rose"
           label="Gave up"
           href={`/app/visitors${query}`}
           value={gaveUp}
@@ -107,7 +104,6 @@ export default async function Overview({
         />
         <Stat
           icon={TriangleAlert}
-          tone="amber"
           label="Problems to fix"
           href={`/app/problems${query}`}
           value={found.length}
@@ -115,6 +111,19 @@ export default async function Overview({
         />
       </div>
       {panel}
+      <Panel
+        flush
+        title="Fix these first"
+        note="From the latest finished visit to each website"
+        href={`/app/problems${query}`}
+        link="All problems"
+      >
+        <ProblemRows
+          problems={found.slice(0, 5)}
+          site={!site}
+          allDismissed={latest(all).some((t) => t.dismissed > 0)}
+        />
+      </Panel>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <Panel
           title="Who got there, visit by visit"
@@ -141,19 +150,6 @@ export default async function Overview({
           <Struggles trips={all} />
         </Panel>
       </div>
-      <Panel
-        flush
-        title="Fix these first"
-        note="From the latest finished visit to each website"
-        href={`/app/problems${query}`}
-        link="All problems"
-      >
-        <ProblemRows
-          problems={found.slice(0, 5)}
-          site={!site}
-          allDismissed={latest(all).some((t) => t.dismissed > 0)}
-        />
-      </Panel>
       <Panel flush title="Recent visits" href={`/app/visits${query}`} link="All visits">
         <VisitTable trips={all.slice(0, 6)} />
       </Panel>

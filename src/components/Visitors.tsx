@@ -6,7 +6,7 @@ import type { Seat } from "@/lib/views";
 import { Avatar } from "./Avatar";
 import { Card, CardTitle, Chip } from "./ui";
 import { Tabs } from "./Tabs";
-import { doing, limitsOf } from "./words";
+import { doing, limitsOf, plainProblem } from "./words";
 
 const groups = [
   { id: "all", label: "All", of: Object.keys(outcomes) },
@@ -18,7 +18,15 @@ const groups = [
   { id: "cut", label: "Cut short", of: ["failed", "stopped"] },
 ];
 
-export function Visitors({ seats, runId }: { seats: Seat[]; runId: string }) {
+export function Visitors({
+  seats,
+  runId,
+  note = "Pick anyone to watch their visit",
+}: {
+  seats: Seat[];
+  runId: string;
+  note?: string;
+}) {
   const [tab, setTab] = useState("all");
   const [over, setOver] = useState<string>();
   const tabs = groups
@@ -31,7 +39,7 @@ export function Visitors({ seats, runId }: { seats: Seat[]; runId: string }) {
   return (
     <Card className="p-5 sm:p-6">
       <CardTitle
-        note="Pick anyone to watch their visit"
+        note={note}
         action={
           tabs.length > 2 && <Tabs label="Show" tabs={tabs} value={now.id} onChange={setTab} />
         }
@@ -75,7 +83,7 @@ export function Visitors({ seats, runId }: { seats: Seat[]; runId: string }) {
             </div>
             <p className="mt-2 line-clamp-2 max-w-3xl text-sm text-muted">
               {one.goal_outcome && <strong>{doing(one)} · </strong>}
-              {one.ending ?? one.thought ?? "Not inside yet"}
+              {(one.ending && plainProblem(one.ending)) ?? one.thought ?? "Not inside yet"}
             </p>
           </div>
         </div>

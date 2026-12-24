@@ -1,8 +1,8 @@
 "use client";
-import { ArrowUpRight, KeyRound } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { button, Card } from "./ui";
+import { button, Setting } from "./ui";
 
 type Saved = { last4: string; checked_at: string };
 const date = new Intl.DateTimeFormat("en-GB", {
@@ -87,24 +87,24 @@ export function KeySettings({
   }
 
   return (
-    <Card className="min-w-0 p-5 sm:p-6">
-      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-        <KeyRound size={18} className="text-brand" />
-        OpenAI API key
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-ink-2">
-        We encrypt your key before saving it. OpenAI bills your account, usually about 2 to 4 US
-        cents per visitor.
-      </p>
-      <a
-        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline"
-        href="https://platform.openai.com/api-keys"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Manage keys at OpenAI <ArrowUpRight size={15} />
-      </a>
-      <div className="mt-2 border-t border-line pt-5" aria-live="polite">
+    <Setting
+      title="OpenAI API key"
+      note={
+        <>
+          We encrypt your key before saving it. OpenAI bills your account, usually about 2 to 4 US
+          cents per visitor.
+          <a
+            className="flex min-h-11 items-center gap-1 font-medium text-ink-2 hover:text-ink"
+            href="https://platform.openai.com/api-keys"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Manage keys at OpenAI <ArrowUpRight size={15} />
+          </a>
+        </>
+      }
+    >
+      <div aria-live="polite">
         {saved && (
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-medium">
@@ -194,6 +194,6 @@ export function KeySettings({
           Back to your visit
         </a>
       )}
-    </Card>
+    </Setting>
   );
 }

@@ -64,6 +64,8 @@ function study(issue: Issue, seats: Seat[]): Hurt {
   };
 }
 
+const allLeft = ({ issue, later }: Hurt) => !issue.stopped && later > 1 && later === issue.visitors;
+
 export function Issues({
   issues,
   seats,
@@ -125,95 +127,84 @@ export function Issues({
         </CardTitle>
       </div>
       {shown.length > 0 && (
-        <ol
-          className="border-t border-line lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]"
-          style={{ gridTemplateRows: `repeat(${shown.length}, auto) 1fr` }}
-        >
-          {shown.map((hurt, i) => {
-            const { issue, only, later } = hurt;
-            const mine = hurt === now;
-            const on = mine && (wide || !!open);
-            return (
-              <li
-                key={issue.id}
-                className="border-line max-lg:border-b max-lg:last:border-0 lg:contents"
-              >
-                <button
-                  type="button"
-                  id={`issue-${issue.id}`}
-                  aria-expanded={on}
-                  aria-controls={on ? "problem" : undefined}
-                  onClick={(e) => pick(issue.rank, e.currentTarget)}
-                  style={{ gridRow: i + 1 }}
-                  className={`flex w-full gap-3.5 border-line px-5 py-4 text-left transition-colors hover:bg-tint focus-visible:-outline-offset-2 sm:px-6 lg:col-start-1 lg:border-r lg:border-b ${on ? "bg-tint-strong hover:bg-tint-strong" : ""}`}
-                >
-                  <span className="w-5 shrink-0 pt-px font-mono text-sm text-muted tabular-nums">
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 grow">
-                    <span className="block leading-snug font-medium">{issue.title}</span>
-                    <span className="mt-1 flex flex-wrap gap-x-2 text-sm text-muted">
-                      {issue.stopped > 0 ? (
-                        <span className="text-bad">{issue.stopped} gave up</span>
-                      ) : (
-                        <span>
-                          Slowed {issue.visitors}
-                          {later > 1 && later === issue.visitors && (
-                            <span className="text-bad">, all left later</span>
-                          )}
-                        </span>
-                      )}
-                      <span className="truncate">{pageName(issue.page)}</span>
-                    </span>
-                    {issue.review && (
-                      <span className="mt-1 block text-sm font-medium text-ink-2">
-                        {labels[issue.review]}
+        <div className="border-t border-line lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
+          <div className="border-line lg:border-r">
+            <ol className="lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto">
+              {shown.map((hurt, i) => {
+                const { issue, only } = hurt;
+                const mine = hurt === now;
+                const on = mine && (wide || !!open);
+                return (
+                  <li key={issue.id} className="border-b border-line max-lg:last:border-0">
+                    <button
+                      type="button"
+                      id={`issue-${issue.id}`}
+                      aria-expanded={on}
+                      aria-controls={on ? "problem" : undefined}
+                      onClick={(e) => pick(issue.rank, e.currentTarget)}
+                      className={`flex w-full gap-3.5 px-5 py-4 text-left transition-colors hover:bg-tint focus-visible:-outline-offset-2 sm:px-6 ${on ? "bg-tint-strong hover:bg-tint-strong" : ""}`}
+                    >
+                      <span className="w-5 shrink-0 pt-px font-mono text-sm text-muted tabular-nums">
+                        {i + 1}
                       </span>
+                      <span className="min-w-0 grow">
+                        <span className="block leading-snug font-medium">{issue.title}</span>
+                        <span className="mt-1 flex flex-wrap gap-x-2 text-sm text-muted">
+                          {issue.stopped > 0 ? (
+                            <span className="text-bad">{issue.stopped} gave up</span>
+                          ) : (
+                            <span>
+                              Slowed {issue.visitors}
+                              {allLeft(hurt) && <span className="text-bad">, all left later</span>}
+                            </span>
+                          )}
+                          <span className="truncate">{pageName(issue.page)}</span>
+                        </span>
+                        {issue.review && (
+                          <span className="mt-1 block text-sm font-medium text-ink-2">
+                            {labels[issue.review]}
+                          </span>
+                        )}
+                        {only && <span className="block text-sm text-ink-2">{only}</span>}
+                        <Meter
+                          className="mt-2.5 h-1.5"
+                          parts={[
+                            { value: issue.stopped, mood: "bad" },
+                            { value: issue.visitors - issue.stopped, mood: "ok" },
+                          ]}
+                          max={crowd}
+                        />
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        strokeWidth={1.75}
+                        className={`mt-1 shrink-0 text-muted transition-transform lg:hidden ${on ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    {!wide && mine && open && (
+                      <div id="problem" className="min-w-0">
+                        <Detail key={issue.id} hurt={hurt} run={run} reviews={reviews} />
+                      </div>
                     )}
-                    {only && <span className="block text-sm text-ink-2">{only}</span>}
-                    <Meter
-                      className="mt-2.5 h-1.5"
-                      parts={[
-                        { value: issue.stopped, mood: "bad" },
-                        { value: issue.visitors - issue.stopped, mood: "ok" },
-                      ]}
-                      max={crowd}
-                    />
-                  </span>
-                  <ChevronDown
-                    size={16}
-                    strokeWidth={1.75}
-                    className={`mt-1 shrink-0 text-muted transition-transform lg:hidden ${on ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {mine && (
-                  <div
-                    id="problem"
-                    style={{ gridRow: `1 / span ${shown.length + 1}` }}
-                    className={`min-w-0 lg:col-start-2 ${open ? "" : "max-lg:hidden"}`}
-                  >
-                    <Detail key={issue.id} hurt={hurt} run={run} reviews={reviews} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          {wide && (
+            <div id="problem" className="min-w-0 max-lg:hidden">
+              <Detail key={now.issue.id} hurt={now} run={run} reviews={reviews} />
+            </div>
+          )}
+        </div>
       )}
       <Dismissed reviews={reviews} requested={params.get("dismissed")} />
     </Card>
   );
 }
 
-function Detail({
-  hurt: { issue, proof, groups, only, later },
-  run,
-  reviews,
-}: {
-  hurt: Hurt;
-  run: Run;
-  reviews: Reviews;
-}) {
+function Detail({ hurt, run, reviews }: { hurt: Hurt; run: Run; reviews: Reviews }) {
+  const { issue, proof, groups, later } = hurt;
   const { id: runId, crowd } = run;
   const [at, setAt] = useState(0);
   const one = proof[at];
@@ -222,13 +213,10 @@ function Detail({
     <div className="animate-rise p-5 max-lg:border-t max-lg:border-line sm:p-6 lg:sticky lg:top-16">
       <h3 className="text-xl font-semibold tracking-tight max-lg:sr-only">{issue.title}</h3>
       <div className="flex flex-wrap gap-2 lg:mt-3">
-        {issue.stopped > 0 && <Chip mood="bad">{issue.stopped} gave up</Chip>}
         <Chip>
           Hit {issue.visitors} of {crowd}
         </Chip>
-        {later > 0 && <Chip>{later} left later</Chip>}
-        {only && <Chip>{only}</Chip>}
-        <Chip>{pageName(issue.page)}</Chip>
+        {later > 0 && !allLeft(hurt) && <Chip>{later} left later</Chip>}
       </div>
       <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
         <div>

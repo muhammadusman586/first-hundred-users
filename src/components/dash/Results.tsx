@@ -5,6 +5,7 @@ import { guestsOf, share, type Problem, type Trip } from "@/lib/overview";
 import { Avatar } from "../Avatar";
 import { button, Card, Chip, Empty, Meter, type Mood } from "../ui";
 import { limits, pageName } from "../words";
+import { SiteChart } from "./SiteChart";
 
 export const states: Record<Trip["status"], { label: string; mood: Mood; live?: boolean }> = {
   visiting: { label: "Visiting now", mood: "brand", live: true },
@@ -28,7 +29,6 @@ export const more =
 export const NoVisits = () => (
   <Empty
     icon={Footprints}
-    tone="orange"
     title="No visits yet"
     note="Send your first five visitors. What they did and where they got stuck will show up here."
   >
@@ -41,83 +41,21 @@ export const NoVisits = () => (
 export function VisitChart({ trips }: { trips: Trip[] }) {
   const bars = trips
     .filter((t) => !t.single && t.reached + t.gaveUp > 0)
-    .slice(0, 12)
-    .reverse();
+    .map(({ id, site, reached, gaveUp, created_at }) => ({
+      id,
+      site,
+      reached,
+      gaveUp,
+      date: day.format(new Date(created_at)),
+      at: time.format(new Date(created_at)),
+    }));
   if (!bars.length)
     return (
       <p className="grid h-56 place-items-center text-sm text-muted">
         Finished visits will be charted here
       </p>
     );
-  return (
-    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3">
-      <div
-        aria-hidden
-        className="flex h-56 flex-col justify-between text-right font-mono text-xs leading-none text-muted tabular-nums"
-      >
-        <span>100%</span>
-        <span>50%</span>
-        <span>0%</span>
-      </div>
-      <div className="relative h-56">
-        <div aria-hidden className="absolute inset-0 flex flex-col justify-between">
-          {[0, 1, 2].map((n) => (
-            <span key={n} className="border-t border-dashed border-rail" />
-          ))}
-        </div>
-        <ul className="relative flex h-full items-end has-[a:hover]:[&>li:not(:hover)]:opacity-50 justify-around gap-1.5 sm:gap-3">
-          {bars.map((t, i) => {
-            const all = t.reached + t.gaveUp;
-            return (
-              <li
-                key={t.id}
-                className={`h-full max-w-14 min-w-0 flex-1 transition-opacity duration-200 ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}
-              >
-                <Link
-                  href={`/run/${t.id}`}
-                  aria-label={`${t.site}, ${day.format(new Date(t.created_at))}: ${t.reached} got there, ${t.gaveUp} gave up`}
-                  className="group relative flex h-full flex-col rounded-md"
-                >
-                  <span
-                    className="flex flex-1 animate-grow flex-col gap-0.5"
-                    style={{ animationDelay: `${i * 40}ms` }}
-                  >
-                    <span
-                      className="rounded-md bg-bad opacity-25 transition-opacity group-hover:opacity-45"
-                      style={{ flexGrow: t.gaveUp, flexBasis: 0 }}
-                    />
-                    {t.reached > 0 && (
-                      <span
-                        className="rounded-md bg-good"
-                        style={{ flexGrow: t.reached, flexBasis: 0 }}
-                      />
-                    )}
-                  </span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden origin-bottom -translate-x-1/2 scale-95 opacity-0 transition-[opacity,scale,display] transition-discrete duration-150 ease-out rounded-lg border border-line bg-card px-3 py-2 text-xs whitespace-nowrap shadow-card group-hover:block group-hover:scale-100 group-hover:opacity-100 group-focus-visible:block group-focus-visible:scale-100 group-focus-visible:opacity-100 starting:group-hover:scale-95 starting:group-hover:opacity-0">
-                    <span className="block font-medium">{t.site}</span>
-                    <span className="mt-0.5 block text-muted">
-                      {t.reached} of {all} got there
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <span />
-      <ul aria-hidden className="mt-2.5 flex justify-around gap-1.5 sm:gap-3">
-        {bars.map((t, i) => (
-          <li
-            key={t.id}
-            className={`max-w-14 min-w-0 flex-1 text-center font-mono text-xs text-muted tabular-nums ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}
-          >
-            {t.reached}/{t.reached + t.gaveUp}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <SiteChart bars={bars} />;
 }
 
 export const byLimit = (all: Trip[]) => {
@@ -191,21 +129,37 @@ export function ProblemRows({
               strokeWidth={1.75}
               className={`mt-0.5 shrink-0 ${p.stopped ? "text-tone-rose" : "text-tone-amber"}`}
             />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">{p.title}</span>
-              <span className="mt-0.5 block truncate text-sm text-muted">
-                {p.review && `${labels[p.review]} · `}
-                {site && `${p.site} · `}
-                {pageName(p.page)}
+            <span className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-2.5 sm:flex-row sm:items-center">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{p.title}</span>
+                <span className="mt-0.5 block truncate text-sm text-muted">
+                  {p.review && `${labels[p.review]} · `}
+                  {site && `${p.site} · `}
+                  {pageName(p.page)}
+                </span>
               </span>
-            </span>
-            <span className="shrink-0 text-right text-sm text-muted">
-              <span className="block">
-                <span className="font-mono text-ink tabular-nums">{p.stopped}</span> gave up
-              </span>
-              <span className="block">
-                <span className="font-mono tabular-nums">{p.visitors}</span> of{" "}
-                <span className="font-mono tabular-nums">{p.crowd}</span> hit it
+              <span className="block shrink-0 text-sm text-muted sm:w-48">
+                <span className="flex justify-between gap-3">
+                  <span>
+                    <span className="font-mono text-ink-2 tabular-nums">
+                      {p.visitors}/{p.crowd}
+                    </span>{" "}
+                    hit it
+                  </span>
+                  {p.stopped > 0 && (
+                    <span className="text-bad">
+                      <span className="font-mono tabular-nums">{p.stopped}</span> gave up
+                    </span>
+                  )}
+                </span>
+                <Meter
+                  className="mt-2 h-1.5"
+                  parts={[
+                    { value: p.stopped, mood: "bad" },
+                    { value: p.visitors - p.stopped, mood: "ok" },
+                  ]}
+                  max={p.crowd}
+                />
               </span>
             </span>
             <ArrowRight
@@ -285,13 +239,19 @@ export function VisitTable({ trips }: { trips: Trip[] }) {
                   {t.status === "done" ? (
                     <span className="font-mono tabular-nums">{t.issues}</span>
                   ) : (
-                    <span className="text-muted">None yet</span>
+                    <span className="text-muted">
+                      {t.status === "visiting" || t.status === "reading" ? "None yet" : "Not read"}
+                    </span>
                   )}
                 </span>
                 <span className="max-xl:justify-self-end">
-                  <Chip mood={state.mood} live={state.live}>
-                    {state.label}
-                  </Chip>
+                  {t.status === "done" ? (
+                    <span className="text-muted">{state.label}</span>
+                  ) : (
+                    <Chip mood={state.mood} live={state.live}>
+                      {state.label}
+                    </Chip>
+                  )}
                 </span>
                 <time
                   dateTime={new Date(t.created_at).toISOString()}
@@ -346,33 +306,35 @@ export function Panel({
   );
 }
 
+const chip =
+  "inline-flex min-h-9 max-w-60 shrink-0 items-center rounded-lg border border-line px-3 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=true]:border-field aria-[current=true]:bg-card aria-[current=true]:text-ink max-sm:min-h-11";
+
 export function SiteFilter({
   sites,
   site,
   base,
+  keep = {},
 }: {
   sites: string[];
   site?: string;
   base: string;
+  keep?: Record<string, string>;
 }) {
   if (sites.length < 2) return null;
-  const chip =
-    "inline-flex min-h-9 max-w-60 shrink-0 items-center rounded-lg border border-line px-3 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=true]:border-field aria-[current=true]:bg-card aria-[current=true]:text-ink max-sm:min-h-11";
+  const to = (query: Record<string, string>) => {
+    const search = new URLSearchParams({ ...query, ...keep }).toString();
+    return search ? `${base}?${search}` : base;
+  };
   return (
     <nav
       aria-label="Choose a website"
       className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0"
     >
-      <Link href={base} aria-current={!site} className={chip}>
+      <Link href={to({})} aria-current={!site} className={chip}>
         All websites
       </Link>
       {sites.map((s) => (
-        <Link
-          key={s}
-          href={`${base}?site=${encodeURIComponent(s)}`}
-          aria-current={s === site}
-          className={chip}
-        >
+        <Link key={s} href={to({ site: s })} aria-current={s === site} className={chip}>
           <span className="truncate">{s}</span>
         </Link>
       ))}

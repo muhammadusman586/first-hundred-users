@@ -16,7 +16,7 @@ export default async function Settings({
   const owner = await requireAccount();
   const [status, limit] = await Promise.all([keyStatus(owner), dailyLimit(owner)]);
   return (
-    <div className="grid max-w-2xl gap-6">
+    <div className="grid max-w-5xl gap-8">
       <Title note="Manage how your visitors use OpenAI.">Settings</Title>
       <KeySettings
         initial={status && { last4: status.last4, checked_at: status.checked_at.toISOString() }}

@@ -413,9 +413,10 @@ async function reviewProblem(page: Page, id: string) {
   expect(await page.locator("#dismissed").getAttribute("open")).toBeNull();
   expect(
     await page
-      .getByRole("heading", { name: "Problems", exact: true })
-      .locator("xpath=../..")
-      .locator("p")
+      .locator("dt")
+      .filter({ hasText: /^Problems$/ })
+      .locator("xpath=..")
+      .locator("dd span")
       .first()
       .textContent(),
   ).toBe("0");

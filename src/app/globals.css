@@ -20,6 +20,7 @@
   --press-ink: #ffffff;
   --good: #047857;
   --ok: #92580a;
+  --ok-fill: #d97706;
   --bad: #be123c;
   --tone-orange: #ea580c;
   --tone-green: #059669;
@@ -73,6 +74,7 @@
   --press-ink: #08090a;
   --good: #34d399;
   --ok: #facc15;
+  --ok-fill: #facc15;
   --bad: #fb7185;
   --tone-orange: #fb923c;
   --tone-green: #34d399;
@@ -106,6 +108,7 @@
   --color-press-ink: var(--press-ink);
   --color-good: var(--good);
   --color-ok: var(--ok);
+  --color-ok-fill: var(--ok-fill);
   --color-bad: var(--bad);
   --color-tone-orange: var(--tone-orange);
   --color-tone-green: var(--tone-green);

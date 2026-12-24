@@ -62,7 +62,7 @@ export default async function Visitors({
           title="Why they left"
           note="What stopped them. Choose one to replay the visit."
         >
-          <ul className="grid md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid overflow-hidden rounded-b-xl md:grid-cols-2 xl:grid-cols-3">
             {left.map((g) => (
               <li key={g.id} className="-mb-px border-b border-line md:-mr-px md:border-r">
                 <Link
