@@ -257,6 +257,7 @@ function Detail({ hurt, run, reviews }: { hurt: Hurt; run: Run; reviews: Reviews
             <Screen
               box={one.box}
               gone={one.seat.shots_gone}
+              after={one.seat.shots_deleted_after}
               visit={one.seat.id}
               n={one.n}
               device={one.seat.persona.device}

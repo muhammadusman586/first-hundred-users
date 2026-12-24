@@ -154,6 +154,7 @@ export function Replay({
         alt={`What ${p.name} saw on ${pageName(step.page)}`}
         box={step.box}
         gone={visit.shots_gone}
+        after={visit.shots_deleted_after}
         className={tall ? "max-md:max-w-60" : ""}
       />
       {p.sight === "weak" && !visit.shots_gone && (
