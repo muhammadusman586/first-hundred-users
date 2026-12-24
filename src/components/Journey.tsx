@@ -145,7 +145,7 @@ function Row({
                 href={`/run/${runId}/visitor/${s.id}`}
                 title={`${s.persona.name}, ${s.persona.age}`}
                 aria-label={`${s.persona.name}: ${doing(s)}`}
-                className="group block rounded-full transition-[translate] duration-200 ease-out hover:-translate-y-0.5"
+                className="touch group block rounded-full transition-[translate] duration-200 ease-out hover:-translate-y-0.5"
               >
                 <Avatar persona={s.persona} status={s.status} size={32} />
               </Link>

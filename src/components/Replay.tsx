@@ -245,7 +245,7 @@ export function Replay({
     <>
       <Link
         href={`/run/${runId}${issue ? `?issue=${issue}#problems` : ""}`}
-        className="-ml-1 inline-flex min-h-10 items-center gap-2 px-1 text-sm text-muted hover:text-ink"
+        className="touch -ml-1 inline-flex min-h-10 items-center gap-2 px-1 text-sm text-muted hover:text-ink"
       >
         <ArrowLeft size={16} strokeWidth={1.75} />
         {issue ? `Back to problem ${issue}` : host}
@@ -368,7 +368,7 @@ function Patience({ steps, at, go }: { steps: Step[]; at: number; go: (n: number
           onChange={(e) => go(Number(e.target.value))}
           aria-label="Step"
           aria-valuetext={`Step ${at + 1}, patience ${steps[at].patience} of 5`}
-          className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0"
+          className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0 pointer-coarse:-top-0.5 pointer-coarse:h-11"
         />
         <div
           aria-hidden

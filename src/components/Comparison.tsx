@@ -45,7 +45,7 @@ function Score({ label, data }: { label: string; data: Snapshot }) {
     <div className="min-w-0 p-5 sm:p-6">
       <Link
         href={`/run/${data.run.id}`}
-        className="group inline-flex min-h-9 items-center gap-1.5 text-sm text-muted hover:text-ink"
+        className="touch group inline-flex min-h-9 items-center gap-1.5 text-sm text-muted hover:text-ink"
       >
         {label} visit
         <ArrowUpRight size={14} aria-hidden />

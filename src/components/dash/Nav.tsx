@@ -188,7 +188,7 @@ export function Crumbs() {
               </span>
             )}
             {href ? (
-              <Link href={href} className="text-muted transition-colors hover:text-ink">
+              <Link href={href} className="touch text-muted transition-colors hover:text-ink">
                 {label}
               </Link>
             ) : (

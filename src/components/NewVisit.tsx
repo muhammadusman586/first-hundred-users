@@ -197,7 +197,7 @@ export function NewVisit({
               {sizes.map((n) => (
                 <label
                   key={n}
-                  className="grid min-h-10 cursor-pointer place-items-center rounded-lg font-mono text-sm text-muted tabular-nums transition-colors hover:text-ink has-checked:bg-press has-checked:text-press-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+                  className="touch grid min-h-10 cursor-pointer place-items-center rounded-lg font-mono text-sm text-muted tabular-nums transition-colors hover:text-ink has-checked:bg-press has-checked:text-press-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
                 >
                   <input
                     type="radio"
@@ -217,7 +217,7 @@ export function NewVisit({
             </p>
           </fieldset>
           <div className="grid gap-1 text-sm text-ink-2">
-            <label className="flex cursor-pointer gap-3 py-1.5">
+            <label className="flex cursor-pointer gap-3 py-1.5 pointer-coarse:min-h-11">
               <input
                 type="checkbox"
                 name="maySubmit"
@@ -232,7 +232,7 @@ export function NewVisit({
                 </span>
               </span>
             </label>
-            <label className="flex cursor-pointer gap-3 py-1.5">
+            <label className="flex cursor-pointer gap-3 py-1.5 pointer-coarse:min-h-11">
               <input
                 type="checkbox"
                 name="allowed"

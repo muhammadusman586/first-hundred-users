@@ -139,7 +139,7 @@ export function Crowd({ first }: { first: Snapshot }) {
               href={run.url}
               target="_blank"
               rel="noreferrer"
-              className="-my-2 py-2 tracking-normal text-ink-2 normal-case underline decoration-line underline-offset-4 hover:decoration-ink"
+              className="touch -my-2 py-2 tracking-normal text-ink-2 normal-case underline decoration-line underline-offset-4 hover:decoration-ink"
             >
               {new URL(run.url).host}
             </a>
