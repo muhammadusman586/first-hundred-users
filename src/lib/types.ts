@@ -1,3 +1,4 @@
+import type { Review } from "./review";
 export type Persona = {
   name: string;
   age: number;
@@ -67,6 +68,8 @@ export type Evidence = { visit: string; n: number } & Partial<
   Pick<Step, "snag" | "thought" | "box">
 >;
 export type Issue = {
+  review?: Review | null;
+  reviewed_at?: string | null;
   id: string;
   rank: number;
   suggested_rank?: number | null;

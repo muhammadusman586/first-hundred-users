@@ -1,3 +1,4 @@
+import { PUT as review } from "@/app/api/runs/[id]/review/route";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { auth } from "@clerk/nextjs/server";
@@ -95,6 +96,7 @@ test("every API route refuses signed-out and unlisted people by itself", async (
     live,
     report,
     retry,
+    review,
     stop,
     shot,
   ] as ((request: Request, context: unknown) => Promise<Response>)[];

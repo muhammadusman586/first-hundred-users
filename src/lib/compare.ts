@@ -1,3 +1,4 @@
+import { activeIssue, byReview } from "./review";
 import { isDeepStrictEqual } from "node:util";
 import { outcome } from "./outcomes";
 import { rows } from "./db";
@@ -101,6 +102,8 @@ function coverage(
 }
 
 export function compareIssues(before: Issue[], after: Issue[], earlier: Note[], later: Note[]) {
+  before = before.filter(activeIssue).sort(byReview);
+  after = after.filter(activeIssue).sort(byReview);
   const old = findings(before, earlier),
     current = findings(after, later);
   const scores = old.map((a) => current.map((b) => score(a, b)));
