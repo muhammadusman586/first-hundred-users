@@ -1,4 +1,4 @@
-import { seedKey } from "./key-fixture";
+import { resetVisits, seedKey } from "./key-fixture";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { db, rows } from "@/lib/db";
 import { repeatRun, startRun } from "@/lib/runs";
@@ -9,7 +9,7 @@ import * as ai from "@/lib/openai";
 import { pastRuns, snapshot } from "@/lib/views";
 
 beforeEach(async () => {
-  await db().query("delete from runs");
+  await resetVisits();
   await seedKey();
 });
 afterAll(() => db().end());
