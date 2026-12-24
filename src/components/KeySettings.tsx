@@ -1,7 +1,7 @@
 "use client";
 import { ArrowUpRight, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { button, Card } from "./ui";
 
 type Saved = { last4: string; checked_at: string };
@@ -25,11 +25,32 @@ export function KeySettings({
   const [mode, setMode] = useState<"view" | "edit" | "remove">(initial ? "view" : "edit");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const replaceButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<"edit" | "remove" | null>(null);
 
-  function show(next: typeof mode) {
+  function show(next: typeof mode, from: "edit" | "remove" | null = null) {
+    opener.current = from;
     setMode(next);
     setError("");
   }
+
+  useEffect(() => {
+    if (!opener.current) return;
+    if (mode === "remove") cancelButton.current?.focus();
+    else if (mode === "edit") keyField.current?.focus();
+    else (opener.current === "remove" ? removeButton : replaceButton).current?.focus();
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode === "view" || !saved || busy) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") show("view", mode);
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [mode, saved, busy]);
 
   async function update(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,7 +75,7 @@ export function KeySettings({
         return;
       }
       setSaved(removing ? null : await response.json());
-      show(removing ? "edit" : "view");
+      show(removing ? "edit" : "view", "edit");
       if (returnToVisit && !removing) window.location.replace("/app/new?resume=1");
       else router.refresh();
     } catch {
@@ -96,10 +117,18 @@ export function KeySettings({
         )}
         {mode === "view" ? (
           <div className="flex flex-wrap gap-2">
-            <button className={button.quiet + " min-h-11"} onClick={() => show("edit")}>
+            <button
+              ref={replaceButton}
+              className={button.quiet + " min-h-11"}
+              onClick={() => show("edit", "edit")}
+            >
               Replace
             </button>
-            <button className={button.quiet + " min-h-11"} onClick={() => show("remove")}>
+            <button
+              ref={removeButton}
+              className={button.quiet + " min-h-11"}
+              onClick={() => show("remove", "remove")}
+            >
               Remove
             </button>
           </div>
@@ -137,9 +166,10 @@ export function KeySettings({
               {saved && (
                 <button
                   type="button"
+                  ref={cancelButton}
                   disabled={busy}
                   className={button.quiet + " min-h-11"}
-                  onClick={() => show("view")}
+                  onClick={() => show("view", mode)}
                 >
                   Cancel
                 </button>

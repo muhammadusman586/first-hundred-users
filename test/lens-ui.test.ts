@@ -173,6 +173,7 @@ test.skipIf(!up)(
     await page.getByRole("button", { name: "Send everyone home" }).click();
     await page.getByRole("button", { name: "Delete" }).waitFor({ timeout: 30000 });
     await page.getByRole("button", { name: "Delete" }).click();
+    await sleep(700);
     await page.getByRole("button", { name: "Delete for good" }).click();
     await page.waitForURL(`${app}/app/visits`, { timeout: 15000 });
     expect((await fetch(`${app}/api/runs/${id}`)).status).toBe(404);
