@@ -1,4 +1,5 @@
-import type { Issue, Persona, Run, Step } from "./types";
+import { outcome, outcomes } from "./outcomes";
+import type { Issue, Persona, Run, Step, Visit } from "./types";
 
 function literal(value: string) {
   const text = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
@@ -22,7 +23,7 @@ function describe(p: Persona) {
 export function bugReport(
   run: Run,
   issue: Issue,
-  affected: Persona[],
+  affected: Pick<Visit, "persona" | "status" | "goal_outcome">[],
   name: string,
   steps: Step[],
   address: string,
@@ -36,7 +37,7 @@ export function bugReport(
     "**Goal** " + literal(run.goal),
     "",
     "## Affected visitors",
-    ...affected.map((p) => "- " + describe(p)),
+    ...affected.map((v) => "- " + describe(v.persona) + " — " + outcomes[outcome(v)]),
     "",
     "## Steps for " + literal(name),
     "1. Open " + literal(run.url),

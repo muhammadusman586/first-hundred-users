@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!record || !steps?.length || steps.at(-1)?.n !== point.n)
     return problem("Replay not found.", 404);
   const affected = new Set(issue.evidence.map((e) => e.visit));
-  const people = data.seats.filter((s) => affected.has(s.id)).map((s) => s.persona);
+  const people = data.seats.filter((s) => affected.has(s.id));
   const host = request.headers.get("host") ?? url.host;
   const address = `${url.protocol}//${host}/run/${id}/visitor/${point.visit}?step=${point.n}&issue=${issue.rank}`;
   return new Response(
