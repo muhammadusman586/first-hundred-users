@@ -2,7 +2,14 @@ import type { PoolClient } from "pg";
 import { db, rows } from "./db";
 import { practiceSite } from "./guard";
 import { problem } from "./http";
-import { dailyStarts, maxDailyCents, siteStarts } from "./policy";
+import {
+  dailyStarts,
+  firstCrowd,
+  firstCrowdNote,
+  maxDailyCents,
+  provenVisits,
+  siteStarts,
+} from "./policy";
 import { wakeWorkers } from "./wake";
 
 export async function dailyLimit(owner: string) {
@@ -11,6 +18,17 @@ export async function dailyLimit(owner: string) {
     [owner],
   );
   return row?.daily_cents ?? maxDailyCents;
+}
+
+export async function crowdLimit(owner: string, client: Pick<PoolClient, "query"> = db()) {
+  const {
+    rows: [{ finished }],
+  } = await client.query<{ finished: number }>(
+    `select ((select count(*) from runs where owner_id=$1 and status='done')
+      + (select count(*) from deleted_visit_usage where owner_id=$1 and finished))::int as finished`,
+    [owner],
+  );
+  return finished < provenVisits ? firstCrowd : undefined;
 }
 
 export async function withOwnerLock<T>(owner: string, work: (client: PoolClient) => Promise<T>) {
@@ -50,12 +68,12 @@ async function siteReset(client: PoolClient, site: string) {
 export async function startVisit(
   owner: string,
   url: URL,
-  budget: number,
+  { crowd, budget }: { crowd: number; budget: number },
   create: (client: PoolClient) => Promise<{ id: string } | undefined>,
 ) {
   const response = await withOwnerLock(owner, async (client) => {
     await client.query(
-      "delete from deleted_visit_usage where owner_id=$1 and created_at <= statement_timestamp() - interval '24 hours'",
+      "delete from deleted_visit_usage where owner_id=$1 and not finished and created_at <= statement_timestamp() - interval '24 hours'",
       [owner],
     );
     const {
@@ -93,6 +111,8 @@ export async function startVisit(
         "You can run one visit at a time. Start again when your current visit and its report are finished.",
         429,
       );
+    const most = await crowdLimit(owner, client);
+    if (most && crowd > most) return problem(firstCrowdNote, 429);
     if (!usage.daily_cents)
       return problem(
         "Your $0 spending limit pauses new visits. Raise it in Settings to start again.",

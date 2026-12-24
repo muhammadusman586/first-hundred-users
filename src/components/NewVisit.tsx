@@ -3,7 +3,7 @@ import { visitMessage } from "@/lib/visitMessage";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { shotDays, visitBudget, successRule } from "@/lib/policy";
+import { firstCrowdNote, shotDays, visitBudget, successRule } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
 import { useSiteProof } from "./SiteProofStep";
@@ -30,9 +30,11 @@ export function NewVisit({
   url,
   goal,
   hasKey,
+  most = 100,
   draftId,
 }: {
   hasKey: boolean;
+  most?: number;
   draftId: string;
   url?: string;
   goal?: string;
@@ -50,14 +52,14 @@ export function NewVisit({
       const stored = JSON.parse(sessionStorage.getItem(draftId) ?? "null");
       if (typeof stored?.url === "string" && typeof stored.goal === "string") {
         setDraft(stored);
-        if (sizes.includes(stored.crowd)) setSize(stored.crowd);
+        if (sizes.includes(stored.crowd) && stored.crowd <= most) setSize(stored.crowd);
       }
     } catch {
       setError("Could not restore the visit details in this browser.");
     } finally {
       setRestored(true);
     }
-  }, [draftId, prefilled]);
+  }, [draftId, most, prefilled]);
 
   function saveDraft() {
     if (!formRef.current) return false;
@@ -191,9 +193,9 @@ export function NewVisit({
               className={`${field} block resize-none`}
             />
           </label>
-          <fieldset>
+          <fieldset aria-describedby={most < 100 ? "first-crowd" : undefined}>
             <legend className="text-sm font-medium">How many visitors?</legend>
-            <div className="mt-2 grid grid-cols-5 gap-0.5 rounded-lg border border-field bg-tint p-0.5">
+            <div className="mt-2 grid grid-cols-5 gap-0.5 rounded-lg border border-field bg-tint p-0.5 *:has-disabled:pointer-events-none *:has-disabled:opacity-40">
               {sizes.map((n) => (
                 <label
                   key={n}
@@ -204,6 +206,7 @@ export function NewVisit({
                     name="crowd"
                     value={n}
                     checked={size === n}
+                    disabled={n > most}
                     onChange={() => setSize(n)}
                     className="sr-only"
                   />
@@ -211,6 +214,11 @@ export function NewVisit({
                 </label>
               ))}
             </div>
+            {most < 100 && (
+              <p id="first-crowd" className="mt-2 text-sm text-ink-2">
+                {firstCrowdNote}
+              </p>
+            )}
             <p className="mt-2 text-sm text-muted" aria-live="polite">
               AI spending limit ${visitBudget(size).toFixed(2)}. Answers already in progress can
               take the total over this limit.

@@ -38,7 +38,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const url = readUrl(data.run.url);
   const denied = await requireProof(owner, url);
   if (denied) return denied;
-  return startVisit(owner, url, Math.min(data.run.budget, visitBudget(1)), async (client) => {
+  const budget = Math.min(data.run.budget, visitBudget(1));
+  return startVisit(owner, url, { crowd: 1, budget }, async (client) => {
     const {
       rows: [next],
     } = await client.query<{ id: string }>(

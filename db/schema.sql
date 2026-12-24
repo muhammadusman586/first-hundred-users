@@ -105,6 +105,7 @@ create table if not exists deleted_visit_usage (
   created_at timestamptz not null,
   cost numeric not null
 );
+alter table deleted_visit_usage add column if not exists finished boolean not null default false;
 create index if not exists deleted_usage_owner_created on deleted_visit_usage (owner_id, created_at desc);
 
 create table if not exists closed_accounts (

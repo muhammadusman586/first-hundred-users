@@ -115,6 +115,10 @@ test("a personal limit can pause starts but cannot exceed the ceiling", async ()
   expect(await dailyLimit("another")).toBe(1500);
   expect((await (await routes.runs()).json()).error).toContain("Settings");
   expect((await save(1500)).status).toBe(204);
+  await db().query(
+    "insert into runs(owner_id,url,goal,crowd,status) values ($1,'site','goal',5,'done')",
+    [owner],
+  );
   expect((await create(request({ ...input, crowd: 100 }))).status).toBe(201);
 });
 
