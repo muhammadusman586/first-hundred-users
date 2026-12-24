@@ -141,3 +141,4 @@ create table if not exists preferences (
   shot_days integer not null default 14 check (shot_days in (1,7,14))
 );
 alter table runs add column if not exists shots_deleted_after integer;
+alter table api_keys add column if not exists check_started_at timestamptz;
