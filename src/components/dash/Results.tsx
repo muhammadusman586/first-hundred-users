@@ -43,6 +43,7 @@ export function VisitChart({ trips }: { trips: Trip[] }) {
     .filter((t) => !t.single && t.reached + t.gaveUp > 0)
     .slice(0, 12)
     .reverse();
+  const mixed = new Set(bars.map((t) => t.site)).size > 1;
   if (!bars.length)
     return (
       <p className="grid h-56 place-items-center text-sm text-muted">
@@ -110,9 +111,14 @@ export function VisitChart({ trips }: { trips: Trip[] }) {
         {bars.map((t, i) => (
           <li
             key={t.id}
-            className={`max-w-14 min-w-0 flex-1 text-center font-mono text-xs text-muted tabular-nums ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}
+            className={`max-w-14 min-w-0 flex-1 text-center text-xs text-muted ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}
           >
-            {t.reached}/{t.reached + t.gaveUp}
+            <span className="block font-mono text-ink-2 tabular-nums">
+              {t.reached}/{t.reached + t.gaveUp}
+            </span>
+            <span className="mt-0.5 block truncate">
+              {mixed ? t.site.replace(/^www\./, "") : day.format(new Date(t.created_at))}
+            </span>
           </li>
         ))}
       </ul>
@@ -191,21 +197,37 @@ export function ProblemRows({
               strokeWidth={1.75}
               className={`mt-0.5 shrink-0 ${p.stopped ? "text-tone-rose" : "text-tone-amber"}`}
             />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">{p.title}</span>
-              <span className="mt-0.5 block truncate text-sm text-muted">
-                {p.review && `${labels[p.review]} · `}
-                {site && `${p.site} · `}
-                {pageName(p.page)}
+            <span className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-2.5 sm:flex-row sm:items-center">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{p.title}</span>
+                <span className="mt-0.5 block truncate text-sm text-muted">
+                  {p.review && `${labels[p.review]} · `}
+                  {site && `${p.site} · `}
+                  {pageName(p.page)}
+                </span>
               </span>
-            </span>
-            <span className="shrink-0 text-right text-sm text-muted">
-              <span className="block">
-                <span className="font-mono text-ink tabular-nums">{p.stopped}</span> gave up
-              </span>
-              <span className="block">
-                <span className="font-mono tabular-nums">{p.visitors}</span> of{" "}
-                <span className="font-mono tabular-nums">{p.crowd}</span> hit it
+              <span className="block shrink-0 text-sm text-muted sm:w-48">
+                <span className="flex justify-between gap-3">
+                  <span>
+                    <span className="font-mono text-ink-2 tabular-nums">
+                      {p.visitors}/{p.crowd}
+                    </span>{" "}
+                    hit it
+                  </span>
+                  {p.stopped > 0 && (
+                    <span className="text-bad">
+                      <span className="font-mono tabular-nums">{p.stopped}</span> gave up
+                    </span>
+                  )}
+                </span>
+                <Meter
+                  className="mt-2 h-1.5"
+                  parts={[
+                    { value: p.stopped, mood: "bad" },
+                    { value: p.visitors - p.stopped, mood: "ok" },
+                  ]}
+                  max={p.crowd}
+                />
               </span>
             </span>
             <ArrowRight
@@ -289,9 +311,13 @@ export function VisitTable({ trips }: { trips: Trip[] }) {
                   )}
                 </span>
                 <span className="max-xl:justify-self-end">
-                  <Chip mood={state.mood} live={state.live}>
-                    {state.label}
-                  </Chip>
+                  {t.status === "done" ? (
+                    <span className="text-muted">{state.label}</span>
+                  ) : (
+                    <Chip mood={state.mood} live={state.live}>
+                      {state.label}
+                    </Chip>
+                  )}
                 </span>
                 <time
                   dateTime={new Date(t.created_at).toISOString()}
@@ -346,33 +372,35 @@ export function Panel({
   );
 }
 
+const chip =
+  "inline-flex min-h-9 max-w-60 shrink-0 items-center rounded-lg border border-line px-3 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=true]:border-field aria-[current=true]:bg-card aria-[current=true]:text-ink max-sm:min-h-11";
+
 export function SiteFilter({
   sites,
   site,
   base,
+  keep = {},
 }: {
   sites: string[];
   site?: string;
   base: string;
+  keep?: Record<string, string>;
 }) {
   if (sites.length < 2) return null;
-  const chip =
-    "inline-flex min-h-9 max-w-60 shrink-0 items-center rounded-lg border border-line px-3 text-sm text-muted transition-colors hover:bg-tint hover:text-ink aria-[current=true]:border-field aria-[current=true]:bg-card aria-[current=true]:text-ink max-sm:min-h-11";
+  const to = (query: Record<string, string>) => {
+    const search = new URLSearchParams({ ...query, ...keep }).toString();
+    return search ? `${base}?${search}` : base;
+  };
   return (
     <nav
       aria-label="Choose a website"
       className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0"
     >
-      <Link href={base} aria-current={!site} className={chip}>
+      <Link href={to({})} aria-current={!site} className={chip}>
         All websites
       </Link>
       {sites.map((s) => (
-        <Link
-          key={s}
-          href={`${base}?site=${encodeURIComponent(s)}`}
-          aria-current={s === site}
-          className={chip}
-        >
+        <Link key={s} href={to({ site: s })} aria-current={s === site} className={chip}>
           <span className="truncate">{s}</span>
         </Link>
       ))}
