@@ -2,7 +2,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 
-const themes = [
+export const themes = [
   { id: "light", label: "Light", icon: Sun },
   { id: "dark", label: "Dark", icon: Moon },
   { id: "system", label: "System", icon: Monitor },
@@ -35,7 +35,7 @@ function subscribe(change: () => void) {
   };
 }
 
-export function ThemeToggle() {
+export function useTheme() {
   const theme = useSyncExternalStore(subscribe, read, () => "dark");
 
   useEffect(() => {
@@ -51,6 +51,12 @@ export function ThemeToggle() {
     } catch {}
     dispatchEvent(new Event("theme"));
   }
+
+  return [theme, pick] as const;
+}
+
+export function ThemeToggle() {
+  const [theme, pick] = useTheme();
 
   return (
     <div

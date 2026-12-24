@@ -1,7 +1,7 @@
 import { ImageOff, Maximize2 } from "lucide-react";
 import type { Box, Persona } from "@/lib/types";
 import { shotDays } from "@/lib/policy";
-import { pageName } from "./words";
+import { daysLong, pageName } from "./words";
 
 const shape = { laptop: "1280/720", phone: "390/760", "small phone": "340/600" };
 
@@ -14,6 +14,7 @@ export function Screen({
   box,
   mark,
   gone,
+  after,
   className = "",
 }: {
   visit: string;
@@ -24,6 +25,7 @@ export function Screen({
   box?: Box | null;
   mark?: string;
   gone?: boolean;
+  after?: number | null;
   className?: string;
 }) {
   const src = `/api/shots/${visit}/${n}`;
@@ -50,7 +52,10 @@ export function Screen({
         {gone ? (
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 p-4 text-center text-sm text-muted">
             <ImageOff size={20} strokeWidth={1.75} aria-hidden />
-            <p>Screenshot deleted after {shotDays} days. The written results are still here.</p>
+            <p>
+              Screenshot deleted after {daysLong(after ?? shotDays)}. The written results are still
+              here.
+            </p>
           </div>
         ) : (
           <img src={src} alt={alt} className="size-full" />

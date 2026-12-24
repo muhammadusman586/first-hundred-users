@@ -13,6 +13,7 @@ import {
 import type { Persona, Visit, VisitStatus } from "@/lib/types";
 
 export const pageName = (path: string) => (path === "/" ? "Front page" : path);
+export const daysLong = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 export const people = (n: number) => `${n} ${n === 1 ? "visitor" : "visitors"}`;
 export function doing(visit: Pick<Visit, "status" | "goal_outcome">) {
   return visit.goal_outcome ? outcomes[outcome(visit)] : actions[visit.status];

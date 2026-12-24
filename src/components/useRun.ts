@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { openVisit, reportVisit } from "./notices";
 import { watchRun } from "./watchRun";
 import type { Snapshot } from "@/lib/views";
 
@@ -8,6 +9,8 @@ export function useRun(first: Snapshot) {
   const [lost, setLost] = useState(false);
   const id = first.run.id;
   const live = data.run.status === "visiting" || data.run.status === "reading";
+  useEffect(() => openVisit(id), [id]);
+  useEffect(() => reportVisit(data), [data]);
   useEffect(() => {
     if (!live) return;
     let on = true;

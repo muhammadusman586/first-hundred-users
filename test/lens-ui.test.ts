@@ -614,7 +614,7 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
     const context = await make(390);
     try {
       const page = await context.newPage();
-      await page.goto(app + "/app/settings");
+      await page.goto(app + "/app/settings/usage");
       await page.waitForLoadState("networkidle");
       const amount = page.getByLabel("24-hour spending limit (USD)");
       const previous = await amount.inputValue();
