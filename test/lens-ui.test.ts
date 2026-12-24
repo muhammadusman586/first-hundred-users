@@ -365,6 +365,7 @@ async function saveAndRemoveCheck(page: Page) {
   await sleep(700);
   await confirm.press("Enter");
   await panel.getByText(/Save a finished visit/).waitFor();
+  expect(await panel.evaluate((element) => document.activeElement === element)).toBe(true);
 }
 
 async function reviewProblem(page: Page, id: string) {

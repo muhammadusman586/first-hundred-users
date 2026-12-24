@@ -117,17 +117,17 @@ function CheckRow({ check }: { check: ReleaseCheck }) {
                 disabled={again.busy}
                 onClick={again.repeat}
               >
-                <RotateCcw size={15} aria-hidden />
+                <RotateCcw size={15} className="hidden sm:block" aria-hidden />
                 {again.busy ? "Sending…" : "Run again"}
               </button>
               {last && check.changes && (
                 <Link className={button.quiet + " px-3"} href={`/run/${last.id}/compare`}>
-                  <ArrowLeftRight size={15} aria-hidden />
+                  <ArrowLeftRight size={15} className="hidden sm:block" aria-hidden />
                   Compare
                 </Link>
               )}
               <button
-                className="min-h-11 px-2 text-sm font-medium text-muted hover:text-ink"
+                className="min-h-11 px-1.5 text-sm font-medium text-muted hover:text-ink"
                 ref={confirm.opener}
                 type="button"
                 disabled={again.busy}
@@ -158,38 +158,35 @@ export function ReleaseChecks({ checks }: { checks: ReleaseCheck[] }) {
       Release checks
     </h2>
   );
-  if (!checks.length)
-    return (
-      <section
-        id="release-checks"
-        tabIndex={-1}
-        aria-labelledby="release-title"
-        className="scroll-mt-20"
-      >
-        {heading}
-        <p className="mt-1 text-sm text-muted">
-          Save a finished visit to see what changes when you run it again after a release.
-        </p>
-      </section>
-    );
   return (
-    <Card
+    <section
       id="release-checks"
       tabIndex={-1}
       aria-labelledby="release-title"
       className="min-w-0 scroll-mt-20"
     >
-      <div className="border-b border-line px-5 py-4">
-        {heading}
-        <p className="mt-1 text-sm text-muted">
-          Run a check after you ship. AI visitors can take different paths each time.
-        </p>
-      </div>
-      <ul className="divide-y divide-line">
-        {checks.map((check) => (
-          <CheckRow key={check.id} check={check} />
-        ))}
-      </ul>
-    </Card>
+      {checks.length ? (
+        <Card>
+          <div className="border-b border-line px-5 py-4">
+            {heading}
+            <p className="mt-1 text-sm text-muted">
+              Run a check after you ship. AI visitors can take different paths each time.
+            </p>
+          </div>
+          <ul className="divide-y divide-line">
+            {checks.map((check) => (
+              <CheckRow key={check.id} check={check} />
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <>
+          {heading}
+          <p className="mt-1 text-sm text-muted">
+            Save a finished visit to see what changes when you run it again after a release.
+          </p>
+        </>
+      )}
+    </section>
   );
 }
