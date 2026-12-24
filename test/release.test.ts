@@ -133,6 +133,7 @@ test("deletion preserves the saved crowd, permissions and budget, then compariso
   ]);
   await closeAccount(owner);
   expect(await releaseChecks(owner)).toEqual([]);
+  expect(await rows("select 1 from deleted_visit_usage where owner_id=$1", [owner])).toEqual([]);
 });
 
 test("the overview matches replay comparisons and respects dismissed findings", async () => {
@@ -170,4 +171,28 @@ test("the overview matches replay comparisons and respects dismissed findings", 
   });
   await db().query("update issues set review = 'dismissed' where run_id = $1 and rank = 3", [next]);
   expect((await releaseChecks(owner))[0].changes?.new).toBe(0);
+});
+
+test("a saved large crowd needs two finished visits even after deleting its original", async () => {
+  await db().query("delete from runs where id=$1", [id]);
+  id = (await startRun(owner, { ...input, crowd: 25 })).id;
+  const check = await save();
+  await seedKey(owner);
+  const blocked = async () => {
+    const response = await call(again, check);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({
+      error: "Until you have 2 finished visits, you can send up to 10 visitors at a time.",
+    });
+  };
+  await blocked();
+  expect((await call(erase, id)).status).toBe(204);
+  await blocked();
+  await done((await startRun(owner, input)).id);
+  const next = await call(again, check);
+  expect(next.status).toBe(201);
+  expect(await getRun(owner, (await next.json()).id)).toMatchObject({
+    crowd: 25,
+    release_check_id: check,
+  });
 });

@@ -65,6 +65,7 @@ export async function startVisit(
     const {
       rows: [usage],
     } = await client.query<{
+      closed: boolean;
       active: boolean;
       daily_cents: number;
       count_reset: Date | null;
@@ -85,13 +86,15 @@ export async function startVisit(
       ), settings as (
         select coalesce((select daily_cents from visit_limits where owner_id=$1), $2::integer) as daily_cents
       )
-      select exists(select 1 from runs where owner_id=$1 and status in ('visiting','reading')) as active,
+      select exists(select 1 from closed_accounts where owner_id=$1) as closed,
+        exists(select 1 from runs where owner_id=$1 and status in ('visiting','reading')) as active,
         daily_cents,
         (select max(expires) from usage where starts >= $3) as count_reset,
         (select max(expires) from usage where (spent + $4::numeric)*100 > daily_cents) as spend_reset
       from settings`,
       [owner, maxDailyCents, dailyStarts, budget],
     );
+    if (usage.closed) return problem("This account has been closed.", 403);
     if (usage.active)
       return problem(
         "You can run one visit at a time. Start again when your current visit and its report are finished.",

@@ -13,6 +13,7 @@ import { POST as webhook } from "@/app/api/webhooks/route";
 import { closeAccount } from "@/lib/closed";
 import { db, rows } from "@/lib/db";
 import { startRun } from "@/lib/runs";
+import { startVisit } from "@/lib/visitLimits";
 import { saveShot, shotPath } from "@/lib/shots";
 import { proxy } from "@/proxy";
 import { finishClosing } from "@/worker/closed";
@@ -289,4 +290,12 @@ test("the missed message check deletes only a person Clerk says is gone", async 
   }
   expect(await left()).toEqual([0, 0, 0, 0]);
   expect(await left(other)).toEqual([1, 1, 1, 1]);
+});
+
+test("a start that passed its key check before closure cannot recreate visits", async () => {
+  await closeAccount(gone);
+  const start = vi.fn(async () => ({ id: "unexpected" }));
+  const response = await startVisit(gone, new URL(url), { crowd: 5, budget: 1 }, start);
+  expect(response.status).toBe(403);
+  expect(start).not.toHaveBeenCalled();
 });
