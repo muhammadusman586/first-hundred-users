@@ -8,7 +8,7 @@ import { firstCrowdNote, shotDays, visitBudget } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
 import { useSiteProof } from "./SiteProofStep";
-import { button, Card, IconTile, Skeleton, type Tone } from "./ui";
+import { button, Card, IconTile, Skeleton } from "./ui";
 import { limits, people } from "./words";
 
 const ideas = [
@@ -19,16 +19,7 @@ const ideas = [
 ];
 
 const sizes = [5, 10, 25, 50, 100] as const;
-const shown: [string, Tone][] = [
-  ["phone", "orange"],
-  ["sight", "amber"],
-  ["slow", "rose"],
-  ["keyboard", "green"],
-  ["english", "orange"],
-  ["hurried", "rose"],
-  ["careful", "green"],
-  ["laptop", "amber"],
-];
+const shown = ["phone", "sight", "slow", "keyboard", "english", "hurried", "careful", "laptop"];
 
 const field =
   "mt-2 w-full rounded-lg border border-field bg-tint px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted";
@@ -174,6 +165,19 @@ export function NewVisit({
     }
   }
 
+  const keyNotice = (
+    <div className="rounded-lg border border-line bg-tint p-4">
+      <p className="text-sm font-medium">Add your OpenAI API key to start a visit.</p>
+      <p className="mt-1 text-sm text-muted">
+        We’ll keep your website and goal here while you add it.
+      </p>
+      <button type="button" className={button.primary + " mt-3 min-h-11"} onClick={settings}>
+        Open Settings
+        <ArrowRight size={16} />
+      </button>
+    </div>
+  );
+
   if (!restored)
     return (
       <div
@@ -189,6 +193,7 @@ export function NewVisit({
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
       <Card className="p-5 sm:p-6">
         <form ref={formRef} onChange={saveDraft} onSubmit={send} className="grid gap-5">
+          {missing && !hasKey && keyNotice}
           <label className="text-sm font-medium">
             Website
             <input
@@ -315,23 +320,10 @@ export function NewVisit({
               Use this address
             </button>
           )}
-          {missing ? (
-            <div className="rounded-lg border border-line bg-tint p-4">
-              <p className="text-sm font-medium">Add your OpenAI API key to start a visit.</p>
-              <p className="mt-1 text-sm text-muted">
-                We’ll keep your website and goal here while you add it.
-              </p>
-              <button
-                type="button"
-                className={button.primary + " mt-3 min-h-11"}
-                onClick={settings}
-              >
-                Open Settings
-                <ArrowRight size={16} />
-              </button>
-            </div>
+          {missing && hasKey ? (
+            keyNotice
           ) : (
-            <button disabled={busy} className={`${button.primary} min-h-12 text-base`}>
+            <button disabled={busy || missing} className={`${button.primary} min-h-12 text-base`}>
               {busy ? "Sending them in" : `Send ${size} visitors`}
               <ArrowRight size={16} strokeWidth={1.75} />
             </button>
@@ -343,11 +335,11 @@ export function NewVisit({
           Who you are sending
         </h2>
         <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 max-[22rem]:grid-cols-1">
-          {shown.map(([id, tone]) => {
+          {shown.map((id) => {
             const limit = limits.find((l) => l.id === id)!;
             return (
               <li key={id} className="flex items-center gap-3">
-                <IconTile icon={limit.icon} tone={tone} />
+                <IconTile icon={limit.icon} />
                 <span className="text-sm leading-tight text-muted">
                   <span className="block font-mono text-base text-ink tabular-nums">
                     {crowd.filter(limit.has).length}
