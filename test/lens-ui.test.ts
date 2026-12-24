@@ -322,6 +322,51 @@ test.skipIf(!up)(
   200000,
 );
 
+async function saveAndRemoveCheck(page: Page) {
+  await page.getByRole("button", { name: "Save as release check" }).press("Enter");
+  await page.getByRole("link", { name: "Saved in release checks" }).click();
+  const panel = page.getByRole("region", { name: "Release checks" });
+  await panel.getByText("Add a box and open the basket.").waitFor();
+  const run = panel.getByRole("button", { name: "Run again" });
+  expect((await run.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.route(
+    "**/again?source=check",
+    (r) => r.fulfill({ status: 429, json: { error: "Only one visit at a time." } }),
+    { times: 1 },
+  );
+  await run.press("Enter");
+  await panel.getByText("Only one visit at a time.").waitFor();
+  await page.route(
+    "**/again?source=check",
+    (r) =>
+      r.fulfill({
+        status: 428,
+        json: {
+          proof: {
+            origin: shop,
+            record: null,
+            code: "test",
+            file: shop + "/.well-known/first-hundred-users.txt",
+          },
+        },
+      }),
+    { times: 1 },
+  );
+  await run.press("Enter");
+  await panel.getByRole("button", { name: "Check website" }).waitFor();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  const remove = panel.getByRole("button", { name: "Remove", exact: true });
+  await remove.press("Enter");
+  await panel.getByRole("button", { name: "Cancel" }).press("Escape");
+  await page.waitForFunction(() => document.activeElement?.textContent === "Remove");
+  await remove.press("Enter");
+  const confirm = panel.getByRole("button", { name: "Remove check" });
+  await confirm.waitFor();
+  await sleep(700);
+  await confirm.press("Enter");
+  await panel.getByText(/Save a finished visit/).waitFor();
+}
+
 async function reviewProblem(page: Page, id: string) {
   const choices = page.getByRole("group", { name: "Your review" });
   const confirm = choices.getByRole("button", { name: "Confirmed", exact: true });
@@ -420,6 +465,7 @@ test.skipIf(!up)(
       await page.getByRole("link", { name: "Open visit" }).press("Enter");
       await page.waitForURL(`${app}/run/${id}#visit-again`);
       await page.getByRole("button", { name: "Visit again" }).waitFor();
+      await saveAndRemoveCheck(page);
       await page.goto(`${app}/run/${id}?issue=1`);
       await reviewProblem(page, id);
       await page.getByRole("button", { name: "Copy as bug report" }).click();

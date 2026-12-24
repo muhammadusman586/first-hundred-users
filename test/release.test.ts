@@ -134,3 +134,40 @@ test("deletion preserves the saved crowd, permissions and budget, then compariso
   await closeAccount(owner);
   expect(await releaseChecks(owner)).toEqual([]);
 });
+
+test("the overview matches replay comparisons and respects dismissed findings", async () => {
+  const check = await save();
+  await seedKey(owner);
+  const next = (await (await call(again, check)).json()).id;
+  await done(next);
+  const record = async (run: string, n: number, title: string | null) => {
+    const {
+      rows: [seat],
+    } = await db().query("select id from visits where run_id = $1 and seat = 1", [run]);
+    const page = "/step-" + n;
+    await db().query(
+      `insert into steps (visit_id, n, page, title, thought, patience, action, target, snag, snag_kind)
+        values ($1, $2, $3, 'Shop', 'Order', 3, 'click', $4, $4, 'blocked')`,
+      [seat.id, n, page, title],
+    );
+    if (title)
+      await db().query(
+        `insert into issues (run_id, rank, title, why, fix, page, evidence, visitors, stopped)
+        values ($1, $2, $3, 'Missing', 'Show it', $4, $5, 1, 1)`,
+        [run, n, title, page, JSON.stringify([{ visit: seat.id, n }])],
+      );
+  };
+  await record(id, 1, "Basket hidden");
+  await record(next, 1, "Basket hidden");
+  await record(id, 2, "Payment blocked");
+  await record(next, 2, null);
+  await record(next, 3, "Search disabled");
+  expect((await releaseChecks(owner))[0].changes).toEqual({
+    still: 1,
+    new: 1,
+    gone: 1,
+    uncertain: 0,
+  });
+  await db().query("update issues set review = 'dismissed' where run_id = $1 and rank = 3", [next]);
+  expect((await releaseChecks(owner))[0].changes?.new).toBe(0);
+});
