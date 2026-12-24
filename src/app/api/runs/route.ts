@@ -1,10 +1,11 @@
+import { visitBudget } from "@/lib/policy";
 import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
 import { isPublic, readUrl } from "@/lib/guard";
 import { fromOutside, problem } from "@/lib/http";
 import { startRun } from "@/lib/runs";
-import { wakeWorkers } from "@/lib/wake";
+import { startVisit } from "@/lib/visitLimits";
 
 const Input = z.object({
   url: z.string().trim().min(3).max(500),
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     );
   if (!(await keyStatus(owner)))
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
-  const run = await startRun(owner, { ...input.data, url: url.href });
-  wakeWorkers();
-  return Response.json({ id: run.id }, { status: 201 });
+  return startVisit(owner, visitBudget(input.data.crowd), (client) =>
+    startRun(owner, { ...input.data, url: url.href }, client),
+  );
 }

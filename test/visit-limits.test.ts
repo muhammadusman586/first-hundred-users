@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { POST as create } from "@/app/api/runs/route";
+import { POST as again } from "@/app/api/runs/[id]/again/route";
+import { POST as retry } from "@/app/api/runs/[id]/retry/route";
+import { DELETE as remove } from "@/app/api/runs/[id]/route";
+import { PUT } from "@/app/api/visit-limit/route";
+import { dailyLimit } from "@/lib/visitLimits";
+import { db } from "@/lib/db";
+import { startRun } from "@/lib/runs";
+import { seedKey } from "./key-fixture";
+
+const owner = "user_test";
+const input = {
+  url: "http://127.0.0.1:4712/",
+  goal: "Find fruit",
+  crowd: 5,
+  maySubmit: false,
+  allowed: true,
+};
+const request = (body: unknown, method = "POST") =>
+  new Request("http://localhost/api/runs", { method, body: JSON.stringify(body) });
+const save = (cents: number) => PUT(request({ cents }, "PUT"));
+const context = (id: string) => ({ params: Promise.resolve({ id }) });
+let id: string, visit: string, issue: string;
+const routes = {
+  runs: () => create(request(input)),
+  again: () => again(request({}), context(id)),
+  retry: () => retry(request({ visit, issue, change: "hands" }), context(id)),
+};
+async function clear() {
+  for (const table of ["runs", "deleted_visit_usage", "visit_limits", "api_keys"])
+    await db().query(`delete from ${table} where owner_id=$1`, [owner]);
+}
+beforeEach(async () => {
+  vi.stubEnv("PRACTICE_HOSTS", "127.0.0.1:4712");
+  await clear();
+  await seedKey(owner);
+  id = (await startRun(owner, input)).id;
+  await db().query("update runs set status='done' where id=$1", [id]);
+  visit = (
+    await db().query("update visits set status='left' where run_id=$1 and seat=4 returning id", [
+      id,
+    ])
+  ).rows[0].id;
+  issue = (
+    await db().query(
+      "insert into issues(run_id,rank,title,why,fix,page,evidence,visitors,stopped) values($1,1,'Add','Hidden','Show','/',$2,1,1) returning id",
+      [id, JSON.stringify([{ visit, n: 1 }])],
+    )
+  ).rows[0].id;
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await clear();
+});
+
+for (const [name, start] of Object.entries(routes)) {
+  test(name + " admits just one simultaneous start and includes report generation", async () => {
+    const answers = await Promise.all([start(), start()]);
+    expect(answers.map((r) => r.status).sort()).toEqual([201, 429]);
+    const { id } = await answers.find((r) => r.ok)!.json();
+    await db().query(
+      "update runs set status='reading',created_at=now()-interval '25 hours' where id=$1",
+      [id],
+    );
+    expect(await (await start()).json()).toMatchObject({
+      error: expect.stringContaining("one visit at a time"),
+    });
+  });
+  test(name + " counts deleted starts and releases them after 24 hours", async () => {
+    await db().query(
+      "insert into runs(owner_id,url,goal,crowd,status) select $1,'site','goal',5,'stopped' from generate_series(1,9)",
+      [owner],
+    );
+    const old = (
+      await db().query("select id from runs where owner_id=$1 and status='stopped' limit 1", [
+        owner,
+      ])
+    ).rows[0].id;
+    expect((await remove(request({}, "DELETE"), context(old))).status).toBe(204);
+    const denied = await start();
+    expect(denied.status).toBe(429);
+    expect((await denied.json()).error).toMatch(/10 visits.*GMT/);
+    await db().query(
+      "update deleted_visit_usage set created_at=now()-interval '24 hours' where owner_id=$1",
+      [owner],
+    );
+    expect((await start()).status).toBe(201);
+  });
+  test(name + " reserves the whole budget and allows an exact fit", async () => {
+    expect((await save(150)).status).toBe(204);
+    await db().query("update runs set cost=0.51 where id=$1", [id]);
+    const denied = await start();
+    expect(denied.status).toBe(429);
+    expect((await denied.json()).error).toMatch(/1.50 spending limit.*GMT/);
+    await db().query("update runs set cost=0.50 where id=$1", [id]);
+    expect((await start()).status).toBe(201);
+  });
+}
+test("new, repeat and retry share one slot", async () => {
+  const results = await Promise.all(Object.values(routes).map((start) => start()));
+  expect(results.map((r) => r.status).sort()).toEqual([201, 429, 429]);
+});
+test("a personal limit can pause starts but cannot exceed the ceiling", async () => {
+  expect(await dailyLimit(owner)).toBe(1500);
+  for (const amount of [-1, 1.2, 1501]) expect((await save(amount)).status).toBe(400);
+  expect((await save(0)).status).toBe(204);
+  expect(await dailyLimit("another")).toBe(1500);
+  expect((await (await routes.runs()).json()).error).toContain("Settings");
+  expect((await save(1500)).status).toBe(204);
+  expect((await create(request({ ...input, crowd: 100 }))).status).toBe(201);
+});
+
+test("deleted costs count until enough spending expires, even if a slot opens earlier", async () => {
+  await save(150);
+  await db().query(
+    "insert into runs(owner_id,url,goal,crowd,status,created_at) select $1,'site','goal',5,'done',now()-interval '23 hours' from generate_series(1,9)",
+    [owner],
+  );
+  await db().query(
+    "update runs set cost=0.51, created_at=date_trunc('hour',now())-interval '6 hours' where id=$1",
+    [id],
+  );
+  const expected = (
+    await db().query("select created_at+interval '24 hours' as expires from runs where id=$1", [id])
+  ).rows[0].expires;
+  expect((await remove(request({}, "DELETE"), context(id))).status).toBe(204);
+  const result = await routes.runs();
+  expect(result.status).toBe(429);
+  expect((await result.json()).error).toContain(expected.toUTCString());
+});
+
+test("another person's active visit does not take this slot", async () => {
+  const other = await startRun("user_limits_other", input);
+  try {
+    expect((await routes.runs()).status).toBe(201);
+  } finally {
+    await db().query("delete from runs where id=$1", [other.id]);
+  }
+});
