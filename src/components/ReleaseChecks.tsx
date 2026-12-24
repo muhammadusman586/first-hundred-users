@@ -64,11 +64,13 @@ function CheckRow({ check, limited }: { check: ReleaseCheck; limited: boolean })
     }
   }
   return (
-    <li className="grid min-w-0 grid-cols-1 items-center gap-3 px-5 py-4 wrap-anywhere lg:grid-cols-[1fr_1fr_auto] lg:gap-x-6">
+    <li className="grid min-w-0 grid-cols-1 items-center gap-3 px-5 py-4 wrap-anywhere lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] lg:gap-x-6">
       <div className="text-sm">
         <h3 className="font-medium">{check.goal}</h3>
         <p className="mt-1 text-muted">
-          {check.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+          {check.url.replace(/^https?:\/\//, "").replace(/\/$/, "")} · {check.crowd} visitors · $
+          {check.budget.toFixed(2)} limit ·{" "}
+          {check.may_submit ? "Forms may be sent" : "No forms sent"}
         </p>
         {last && (
           <Link
@@ -109,13 +111,9 @@ function CheckRow({ check, limited }: { check: ReleaseCheck; limited: boolean })
           </>
         ) : (
           <>
-            <p className="text-xs text-muted">
-              {check.crowd} visitors · ${check.budget.toFixed(2)} limit ·{" "}
-              {check.may_submit ? "Forms may be sent" : "No forms sent"}
-            </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
-                className={button.primary + " px-3"}
+                className={button.quiet + " px-3"}
                 type="button"
                 disabled={limited || again.busy}
                 onClick={again.repeat}
