@@ -1,4 +1,5 @@
 "use client";
+import { visitMessage } from "@/lib/visitMessage";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -107,7 +108,7 @@ export function NewVisit({
       });
       const answer = await response.json();
       if (response.status === 409) setMissing(true);
-      if (!response.ok) throw new Error(answer.error);
+      if (!response.ok) throw new Error(visitMessage(answer));
       try {
         sessionStorage.removeItem(draftId);
       } catch {}
