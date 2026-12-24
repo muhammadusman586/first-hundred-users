@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { db } from "./db";
+import { finishedRun } from "./runs";
+import { hasLocalShots } from "./shots";
+import { db, rows } from "./db";
 import { shotDays } from "./policy";
 import { crowdLimit, withOwnerLock } from "./visitLimits";
 
@@ -38,4 +40,37 @@ export function updatePreferences(owner: string, input: z.infer<typeof changes>)
     );
     return result.rowCount ? preferences(owner, client) : null;
   });
+}
+
+export async function finishedVisits(owner: string) {
+  const [summary] = await rows<{
+    visits: number;
+    day: number;
+    week: number;
+    local: { id: string; week: boolean }[] | null;
+  }>(
+    `
+   with finished as (
+     select id,shots_expire,shots_deleted_at,finished_at from runs
+     where owner_id=$1 and ${finishedRun}
+   ), eligible as materialized (
+     select id,finished_at <= now()-interval '7 days' as week,
+       exists(select 1 from visits v join shots s on s.visit_id=v.id where v.run_id=f.id) as saved
+     from finished f where shots_expire and shots_deleted_at is null
+       and finished_at <= now()-interval '1 day'
+   )
+   select (select count(*)::int from finished) as visits,
+     count(*) filter(where saved)::int as day,
+     count(*) filter(where saved and week)::int as week,
+     json_agg(json_build_object('id',id,'week',week)) filter(where not saved) as local
+   from eligible`,
+    [owner],
+  );
+  const olderThan = { 1: summary.day, 7: summary.week };
+  for (const run of summary.local ?? []) {
+    if (!(await hasLocalShots(run.id))) continue;
+    olderThan[1]++;
+    if (run.week) olderThan[7]++;
+  }
+  return { visits: summary.visits, olderThan };
 }

@@ -9,7 +9,7 @@ import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { PUT } from "@/app/api/settings/route";
 import { closeAccount } from "@/lib/closed";
 import { db, rows } from "@/lib/db";
-import { preferences } from "@/lib/settings";
+import { finishedVisits, preferences } from "@/lib/settings";
 
 const owner = "user_Rune",
   other = "user_OtherRune";
@@ -95,6 +95,7 @@ test("simultaneous clears preserve usage, active visits, release checks and othe
   });
   expect(before.nextBudgetAt).toBeInstanceOf(Date);
   expect(before.nextStartAt).toEqual(before.nextBudgetAt);
+  expect(await finishedVisits(owner)).toEqual({ visits: 3, olderThan: { 1: 0, 7: 0 } });
   const clear = async () =>
     (
       await (
@@ -102,6 +103,7 @@ test("simultaneous clears preserve usage, active visits, release checks and othe
       ).json()
     ).deleted;
   expect((await Promise.all([clear(), clear()])).sort()).toEqual([0, 3]);
+  expect(await finishedVisits(owner)).toEqual({ visits: 0, olderThan: { 1: 0, 7: 0 } });
   expect(await settingsUsage(owner)).toEqual(before);
   expect(await rows("select status from runs where owner_id=$1 order by status", [owner])).toEqual([
     { status: "reading" },

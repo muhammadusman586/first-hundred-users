@@ -10,6 +10,7 @@ import { GET as shot } from "@/app/api/shots/[visit]/[n]/route";
 import { POST as retry } from "@/app/api/runs/[id]/retry/route";
 import { Replay } from "@/components/Replay";
 import { db, rows } from "@/lib/db";
+import { finishedVisits, updatePreferences } from "@/lib/settings";
 import { options } from "@/lib/limits";
 import { repeatRun, startRun } from "@/lib/runs";
 import { dropShots, saveShot, shotPath } from "@/lib/shots";
@@ -231,4 +232,44 @@ test("the current retention applies to eligible finished visits and records the 
     await db().query("delete from preferences where owner_id=$1", [owner]);
   }
   expect((await (await open(due.visit)).json()).error).toContain("1 day.");
+});
+
+test("the preview counts eligible visits with pictures once and longer retention cannot restore them", async () => {
+  const recent = await finished("23 hours");
+  const day = await finished("1 day", "stopped");
+  const week = await finished("7 days", "failed");
+  const gone = await finished("15 days");
+  const missing = await finished("8 days");
+  const legacy = await finished("8 days");
+  const other = await finished("8 days");
+  await finished("8 days", "visiting");
+  await finished("8 days", "reading");
+  await db().query("update runs set owner_id='user_OtherShot' where id=$1", [other.id]);
+  await db().query("update runs set shots_expire=false where id=$1", [legacy.id]);
+  await dropShots(missing.id);
+  await db().query("delete from shots where visit_id=$1", [week.visit]);
+  await rm(day.file);
+  await saveShot(day.visit, 2, Buffer.from("second"));
+  await expireShots();
+  expect(await saved(gone.visit)).toBe(0);
+  expect(await finishedVisits(owner)).toEqual({ visits: 6, olderThan: { 1: 2, 7: 1 } });
+  try {
+    await updatePreferences(owner, { shotDays: 7 });
+    await expireShots();
+    expect(existsSync(week.file)).toBe(false);
+    expect(await finishedVisits(owner)).toEqual({ visits: 6, olderThan: { 1: 1, 7: 0 } });
+    await updatePreferences(owner, { shotDays: 1 });
+    await expireShots();
+    expect(await saved(day.visit)).toBe(0);
+    await updatePreferences(owner, { shotDays: 14 });
+    await expireShots();
+    expect(await finishedVisits(owner)).toEqual({ visits: 6, olderThan: { 1: 0, 7: 0 } });
+    expect((await open(day.visit)).status).toBe(410);
+    expect((await (await open(week.visit)).json()).error).toContain("7 days");
+    expect(await saved(recent.visit)).toBe(1);
+    expect(await saved(legacy.visit)).toBe(1);
+    expect(await saved(other.visit)).toBe(1);
+  } finally {
+    await db().query("delete from preferences where owner_id=$1", [owner]);
+  }
 });
