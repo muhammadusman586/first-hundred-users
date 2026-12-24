@@ -35,10 +35,10 @@ When upgrading, run `pnpm db:setup` on the intended database, then restart the w
 
 ## Verify a website
 
-Fill in New visit and press Send. If the website needs proof, your draft stays in place. Copy your account’s code and use either option.
+Fill in New visit and press Send. If the page redirects to a different website, choose **Use this address** to update the website and keep the rest of the draft. Press Send again to check the destination. If proof is needed, choose one option.
 
-- Add a DNS TXT record at the name shown (for example, `_fhu.shop.example.com`). DNS changes can take time.
-- Serve the code alone at `/.well-known/first-hundred-users.txt` on that website. Use a plain text response no larger than 4 KiB, without redirects. Use this option for IP addresses.
+- Choose **Download file** and put the text file at `/.well-known/first-hundred-users.txt` on that website. Serve it directly without redirects. Use this option for IP addresses.
+- Add a DNS TXT record with the name and value shown. DNS changes can take time.
 
 Press Check website, then Send. Leave the code in place. Each new visit, repeat and retry checks it again. The code covers all paths on the exact protocol, host and port. A different account, subdomain, parent domain or port needs its own code. Changing `KEY_SECRET` changes all codes.
 

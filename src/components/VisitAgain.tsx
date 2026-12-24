@@ -10,7 +10,7 @@ import type { Run } from "@/lib/types";
 
 export function VisitAgain({ run }: { run: Run }) {
   const router = useRouter();
-  const proof = useSiteProof();
+  const proof = useSiteProof("Visit again");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function repeat() {
@@ -53,7 +53,7 @@ export function VisitAgain({ run }: { run: Run }) {
       </button>
       {proof.step}
       {error && (
-        <p role="alert" className="basis-full text-sm text-bad">
+        <p role="alert" className="min-w-0 basis-full wrap-anywhere text-sm text-bad">
           {error}
         </p>
       )}

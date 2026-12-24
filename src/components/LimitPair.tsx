@@ -17,7 +17,7 @@ const variants = { hands: "a mouse", sight: "sharp eyesight", line: "a fast conn
 
 export function TryChange({ run, issue, seat }: { run: Run; issue: string; seat: Seat }) {
   const router = useRouter();
-  const proof = useSiteProof();
+  const proof = useSiteProof("Retry");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const available = options(seat.persona);
@@ -67,7 +67,7 @@ export function TryChange({ run, issue, seat }: { run: Run; issue: string; seat:
       </div>
       {proof.step}
       {error && (
-        <p role="alert" className="basis-full text-sm text-bad">
+        <p role="alert" className="min-w-0 basis-full wrap-anywhere text-sm text-bad">
           {error}
         </p>
       )}
