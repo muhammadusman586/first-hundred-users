@@ -111,7 +111,15 @@ export default async function Problems({
         <Card className="px-5 py-8 text-sm text-muted">No problems of this kind.</Card>
       )}
       {clear.length > 0 && view.id === "all" && (
-        <Panel flush title="Nothing to fix" note="No open problems in the latest finished visit">
+        <Panel
+          flush
+          title="Nothing to fix"
+          note={
+            !found.length && hidden.length
+              ? "All reported problems have been dismissed."
+              : "No open problems in the latest finished visit"
+          }
+        >
           <ul className="divide-y divide-line">
             {clear.map((t) => (
               <li key={t.id}>
