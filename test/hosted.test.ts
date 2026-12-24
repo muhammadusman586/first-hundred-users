@@ -1,3 +1,4 @@
+import * as checks from "@/app/api/release-checks/[id]/route";
 import { POST as verifySite } from "@/app/api/site-proof/route";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -88,6 +89,8 @@ test("every API route refuses signed-out and unlisted people by itself", async (
     params: Promise.resolve({ id: crypto.randomUUID(), visit: crypto.randomUUID(), n: "1" }),
   };
   const routes = [
+    checks.POST,
+    checks.DELETE,
     verifySite,
     key.PUT,
     key.DELETE,

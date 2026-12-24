@@ -4,7 +4,7 @@ import { cache } from "react";
 import { db, rows } from "./db";
 import { limitNote, visitBudget } from "./policy";
 import { makeCrowd } from "./personas";
-import type { Run } from "./types";
+import type { Persona, Run } from "./types";
 
 export async function startRun(
   owner: string,
@@ -16,12 +16,13 @@ export async function startRun(
     budget?: number;
   },
   client?: PoolClient,
+  saved?: { id: string; personas: Persona[] },
 ): Promise<Run> {
-  if (!client) return withOwnerLock(owner, (tx) => startRun(owner, input, tx));
+  if (!client) return withOwnerLock(owner, (tx) => startRun(owner, input, tx, saved));
   const {
     rows: [run],
   } = await client.query(
-    "insert into runs (url, goal, crowd, may_submit, budget, owner_id, shots_expire) values ($1,$2,$3,$4,$5,$6,true) returning *",
+    "insert into runs (url, goal, crowd, may_submit, budget, owner_id, shots_expire, release_check_id) values ($1,$2,$3,$4,$5,$6,true,$7) returning *",
     [
       input.url,
       input.goal,
@@ -29,11 +30,12 @@ export async function startRun(
       input.maySubmit,
       input.budget ?? visitBudget(input.crowd),
       owner,
+      saved?.id,
     ],
   );
   await client.query(
     "insert into visits (run_id, seat, persona) select $1, ordinality, value from jsonb_array_elements($2::jsonb) with ordinality",
-    [run.id, JSON.stringify(makeCrowd(input.crowd))],
+    [run.id, JSON.stringify(saved?.personas ?? makeCrowd(input.crowd))],
   );
   return run as Run;
 }
@@ -55,8 +57,8 @@ export async function repeatRun(
     with original as (
       select * from runs where id = $1 and owner_id = $2 and status = 'done' for share
     ), next_run as (
-      insert into runs (previous_id, url, goal, crowd, may_submit, budget,owner_id,shots_expire)
-      select id, url, goal, crowd, may_submit, budget,owner_id,true from original
+      insert into runs (previous_id, url, goal, crowd, may_submit, budget, owner_id, shots_expire, release_check_id)
+      select id, url, goal, crowd, may_submit, budget, owner_id, true, release_check_id from original
       where (select array_agg(seat order by seat) from visits where run_id = original.id)
           = array(select generate_series(1, original.crowd))
       returning *
