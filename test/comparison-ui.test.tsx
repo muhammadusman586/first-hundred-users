@@ -66,6 +66,7 @@ test("uncertain results show both replays, return counts and a disclosure after 
   const evidence = Array.from({ length: 20 }, (_, i) => ({ visit: String(i), n: 2 }));
   const before = {
     id: "a",
+    review: "confirmed" as const,
     title: "Missing delivery",
     page: "/cart",
     evidence,
@@ -78,6 +79,7 @@ test("uncertain results show both replays, return counts and a disclosure after 
   const candidate = {
     ...before,
     id: "b",
+    review: null,
     title: "Costs unclear",
     page: "/",
     evidence: evidence.slice(0, 1),
@@ -94,6 +96,8 @@ test("uncertain results show both replays, return counts and a disclosure after 
   );
   expect(html).toContain("12 of 20 affected visitors");
   expect(html).toContain("Costs unclear");
+  expect(html).toContain("Confirmed");
+  expect(html).toContain("Unreviewed");
   expect(html).toContain("Front page");
   expect(html).toContain("+17 more replays");
   expect(html.split("<details")[0].match(/step=2/g)).toHaveLength(3);

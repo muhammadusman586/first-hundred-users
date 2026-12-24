@@ -14,7 +14,7 @@ import {
 import { SetupGuide } from "@/components/dash/SetupGuide";
 import { keyStatus } from "@/lib/keys";
 import { Stat } from "@/components/ui";
-import { only, problems, share, sites, trips, type Trip } from "@/lib/overview";
+import { latest, only, problems, share, sites, trips, type Trip } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview" };
@@ -127,7 +127,11 @@ export default async function Overview({
         href={`/app/problems${query}`}
         link="All problems"
       >
-        <ProblemRows problems={found.slice(0, 5)} site={!site} />
+        <ProblemRows
+          problems={found.slice(0, 5)}
+          site={!site}
+          allDismissed={latest(all).some((t) => t.dismissed > 0)}
+        />
       </Panel>
       <Panel flush title="Recent visits" href={`/app/visits${query}`} link="All visits">
         <VisitTable trips={all.slice(0, 6)} />
