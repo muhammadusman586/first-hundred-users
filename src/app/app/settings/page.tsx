@@ -1,3 +1,5 @@
+import { VisitLimits } from "@/components/VisitLimits";
+import { dailyLimit } from "@/lib/visitLimits";
 import { requireAccount } from "@/lib/account";
 import { keyStatus } from "@/lib/keys";
 import { Title } from "@/components/dash/Results";
@@ -12,7 +14,7 @@ export default async function Settings({
   searchParams: Promise<{ from?: string }>;
 }) {
   const owner = await requireAccount();
-  const status = await keyStatus(owner);
+  const [status, limit] = await Promise.all([keyStatus(owner), dailyLimit(owner)]);
   return (
     <div className="grid max-w-2xl gap-6">
       <Title note="Manage how your visitors use OpenAI.">Settings</Title>
@@ -20,6 +22,7 @@ export default async function Settings({
         initial={status && { last4: status.last4, checked_at: status.checked_at.toISOString() }}
         returnToVisit={(await searchParams).from === "new"}
       />
+      <VisitLimits initial={limit} />
     </div>
   );
 }

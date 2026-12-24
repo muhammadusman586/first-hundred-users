@@ -1,3 +1,5 @@
+import type { PoolClient } from "pg";
+import { withOwnerLock } from "./visitLimits";
 import { cache } from "react";
 import { db, rows } from "./db";
 import { limitNote, visitBudget } from "./policy";
@@ -13,35 +15,27 @@ export async function startRun(
     maySubmit: boolean;
     budget?: number;
   },
-) {
-  const client = await db().connect();
-  try {
-    await client.query("begin");
-    const {
-      rows: [run],
-    } = await client.query(
-      "insert into runs (url, goal, crowd, may_submit, budget, owner_id, shots_expire) values ($1,$2,$3,$4,$5,$6,true) returning *",
-      [
-        input.url,
-        input.goal,
-        input.crowd,
-        input.maySubmit,
-        input.budget ?? visitBudget(input.crowd),
-        owner,
-      ],
-    );
-    await client.query(
-      "insert into visits (run_id, seat, persona) select $1, ordinality, value from jsonb_array_elements($2::jsonb) with ordinality",
-      [run.id, JSON.stringify(makeCrowd(input.crowd))],
-    );
-    await client.query("commit");
-    return run as Run;
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
-  }
+  client?: PoolClient,
+): Promise<Run> {
+  if (!client) return withOwnerLock(owner, (tx) => startRun(owner, input, tx));
+  const {
+    rows: [run],
+  } = await client.query(
+    "insert into runs (url, goal, crowd, may_submit, budget, owner_id, shots_expire) values ($1,$2,$3,$4,$5,$6,true) returning *",
+    [
+      input.url,
+      input.goal,
+      input.crowd,
+      input.maySubmit,
+      input.budget ?? visitBudget(input.crowd),
+      owner,
+    ],
+  );
+  await client.query(
+    "insert into visits (run_id, seat, persona) select $1, ordinality, value from jsonb_array_elements($2::jsonb) with ordinality",
+    [run.id, JSON.stringify(makeCrowd(input.crowd))],
+  );
+  return run as Run;
 }
 
 export const getRun = cache(
@@ -49,8 +43,14 @@ export const getRun = cache(
     (await rows<Run>("select * from runs where id = $1 and owner_id = $2", [id, owner]))[0],
 );
 
-export async function repeatRun(owner: string, id: string) {
-  const [run] = await rows<Run>(
+export async function repeatRun(
+  owner: string,
+  id: string,
+  client: PoolClient | ReturnType<typeof db> = db(),
+) {
+  const {
+    rows: [run],
+  } = await client.query<Run>(
     `
     with original as (
       select * from runs where id = $1 and owner_id = $2 and status = 'done' for share

@@ -10,3 +10,9 @@ export async function seedKey(owner = "user_test") {
     [owner, seal(owner, "synthetic-test")],
   );
 }
+
+export async function resetVisits() {
+  await db().query("delete from runs");
+  await db().query("delete from deleted_visit_usage where owner_id = 'user_test'");
+  await db().query("delete from visit_limits where owner_id = 'user_test'");
+}

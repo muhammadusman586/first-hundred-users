@@ -3,7 +3,7 @@ import { account, unauthorized } from "@/lib/account";
 import { isPublic, readUrl } from "@/lib/guard";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { getRun, repeatRun } from "@/lib/runs";
-import { wakeWorkers } from "@/lib/wake";
+import { startVisit } from "@/lib/visitLimits";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const owner = await account();
@@ -23,8 +23,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return problem("Visitors can't reach this website on the public internet.", 400);
   if (!(await keyStatus(owner)))
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
-  const run = await repeatRun(owner, id);
-  if (!run) return problem("The original crowd is no longer available.", 409);
-  wakeWorkers();
-  return Response.json({ id: run.id }, { status: 201 });
+  return startVisit(owner, original.budget, (client) => repeatRun(owner, id, client));
 }

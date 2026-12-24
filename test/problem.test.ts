@@ -1,4 +1,4 @@
-import { seedKey } from "./key-fixture";
+import { resetVisits, seedKey } from "./key-fixture";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { POST } from "@/app/api/runs/[id]/retry/route";
 import { firstDifference, options, without } from "@/lib/limits";
@@ -10,7 +10,7 @@ import { startRun } from "@/lib/runs";
 import { snapshot } from "@/lib/views";
 
 beforeEach(async () => {
-  await db().query("delete from runs");
+  await resetVisits();
   await seedKey();
 });
 afterAll(() => db().end());

@@ -1,4 +1,4 @@
-import { seedKey } from "./key-fixture";
+import { resetVisits, seedKey } from "./key-fixture";
 import type { Server } from "node:http";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -64,7 +64,7 @@ beforeEach(async () => {
   fake.delay = 0;
   fake.broken = false;
   fake.tokens = { input: 1000, output: 100 };
-  await db().query("delete from runs");
+  await resetVisits();
   await seedKey();
 });
 
