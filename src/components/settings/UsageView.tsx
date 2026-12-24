@@ -102,7 +102,7 @@ export function UsageView({ usage }: { usage: Usage | null }) {
             {Array.from({ length: usage.startLimit }, (_, i) => (
               <span
                 key={i}
-                className={`h-1.5 rounded-full ${i >= usage.starts ? "bg-tint-strong" : full ? "bg-ok" : "bg-brand"}`}
+                className={`h-1.5 rounded-full ${i >= usage.starts ? "bg-tint-strong" : full ? "bg-ok-fill" : "bg-brand"}`}
               />
             ))}
           </span>
