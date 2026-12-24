@@ -22,7 +22,7 @@ const moods: Record<Mood, string> = {
 
 const fills: Record<Mood, string> = {
   good: "bg-good",
-  ok: "bg-ok",
+  ok: "bg-ok-fill",
   bad: "bg-bad",
   brand: "bg-brand",
   plain: "bg-ink-2",
