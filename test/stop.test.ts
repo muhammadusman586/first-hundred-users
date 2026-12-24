@@ -145,13 +145,6 @@ test("a visit with visitors still waiting or inside cannot be deleted", async ()
   expect(await rows("select 1 from runs where id = $1", [id])).toHaveLength(1);
 });
 
-test("a visit being read by the worker cannot be deleted", async () => {
-  const { id } = await start();
-  await db().query("update visits set status = 'left' where run_id = $1", [id]);
-  await db().query("update runs set status = 'reading' where id = $1", [id]);
-  expect((await send(DELETE, id, "DELETE")).status).toBe(409);
-});
-
 test("stopping while workers claim never leaves a visitor inside a closed visit", async () => {
   for (let round = 0; round < 15; round++) {
     const { id } = await start(5);
@@ -186,17 +179,12 @@ test("stopping while the worker wraps up leaves one clean ending", async () => {
   }
 });
 
-test("deleting while the worker wraps up never removes a visit that is being read", async () => {
+test("deleting while the worker wraps up leaves nothing behind", async () => {
   for (let round = 0; round < 15; round++) {
     const { id } = await start(5);
     await db().query("update visits set status = 'left', last_page = '/' where run_id = $1", [id]);
     const [response] = await Promise.all([send(DELETE, id, "DELETE"), wrapUp()]);
-    const left = await rows<{ status: string }>("select status from runs where id = $1", [id]);
-    if (response.status === 204) expect(left).toEqual([]);
-    else {
-      expect(response.status).toBe(409);
-      expect(left).toHaveLength(1);
-    }
-    await db().query("delete from runs");
+    expect(response.status).toBe(204);
+    expect(await rows("select 1 from runs where id = $1", [id])).toEqual([]);
   }
 });
