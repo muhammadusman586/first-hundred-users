@@ -4,6 +4,7 @@ import { ArrowRight, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { watchRun } from "../watchRun";
 import { button, Card } from "../ui";
 
 const steps = [
@@ -19,18 +20,7 @@ export function SetupGuide({ hasKey, runId }: { hasKey: boolean; runId?: string 
 
   useEffect(() => {
     if (!runId) return;
-    const source = new EventSource(`/api/runs/${runId}/live`);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    source.onmessage = () => {
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        router.refresh();
-      }, 400);
-    };
-    return () => {
-      clearTimeout(timer);
-      source.close();
-    };
+    return watchRun(runId, () => router.refresh());
   }, [router, runId]);
 
   return (
