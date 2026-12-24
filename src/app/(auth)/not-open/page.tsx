@@ -14,6 +14,7 @@ export default async function NotOpen() {
   return (
     <Empty
       icon={DoorClosed}
+      tone="orange"
       title="Not open yet"
       note="First Hundred Users is still private. To ask for access, send this ID to the person who invited you."
     >
