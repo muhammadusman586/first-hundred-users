@@ -18,6 +18,30 @@ export function doing(visit: Pick<Visit, "status" | "goal_outcome">) {
   return visit.goal_outcome ? outcomes[outcome(visit)] : actions[visit.status];
 }
 
+const openErrors: [RegExp, string][] = [
+  [
+    /ERR_SSL|ERR_CERT/,
+    "The secure connection to this website failed, so nobody could open it. Check its https setup, then start again.",
+  ],
+  [/ERR_NAME_NOT_RESOLVED/, "We could not find this website. Check the address, then start again."],
+  [
+    /ERR_CONNECTION|ERR_ADDRESS|ERR_EMPTY_RESPONSE/,
+    "The website did not answer. Check that it is online, then start again.",
+  ],
+  [
+    /Timeout|ERR_TIMED_OUT/,
+    "The website took too long to open. Check that it is online, then start again.",
+  ],
+];
+
+export function plainProblem(text: string) {
+  if (!/^page\.goto:|net::ERR_/.test(text)) return text;
+  return (
+    openErrors.find(([sign]) => sign.test(text))?.[1] ??
+    "Nobody could open the website. Check the address, then start again."
+  );
+}
+
 const actions: Record<VisitStatus, string> = {
   waiting: "waiting outside",
   visiting: "looking around",
