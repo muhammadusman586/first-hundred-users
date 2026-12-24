@@ -78,7 +78,7 @@ function action(step?: Step) {
 
 export const pairTitle = (seat: Seat, change: Change) =>
   seat.status === "reached"
-    ? `${seat.persona.name} got there with ${variants[change]}`
+    ? `${seat.persona.name} with ${variants[change]} · ${doing(seat)}`
     : seat.status === "left"
       ? `${seat.persona.name} gave up again, even with ${variants[change]}`
       : `${seat.persona.name} could not finish with ${variants[change]}`;
@@ -87,19 +87,20 @@ function Track({
   steps,
   n,
   length,
-  status,
+  person,
   label,
 }: {
   steps: Step[];
   n: number;
   length: number;
-  status: Seat["status"];
+  person: Pick<Seat, "status" | "goal_outcome">;
   label: string;
 }) {
+  const { status } = person;
   return (
     <div
       role="img"
-      aria-label={`${label}: ${steps.length} steps, ${doing[status]}`}
+      aria-label={`${label}: ${steps.length} steps, ${doing(person)}`}
       className="flex h-6 items-center gap-1"
     >
       {Array.from({ length }, (_, i) => {
@@ -173,8 +174,7 @@ export function LimitPair({
                   <p
                     className={`text-sm ${person.status === "reached" ? "text-good" : person.status === "left" ? "text-bad" : "text-muted"}`}
                   >
-                    {doing[person.status]} after {steps.length}{" "}
-                    {steps.length === 1 ? "step" : "steps"}
+                    {doing(person)} after {steps.length} {steps.length === 1 ? "step" : "steps"}
                   </p>
                 </div>
               </div>
@@ -183,7 +183,7 @@ export function LimitPair({
                   steps={steps}
                   n={n}
                   length={Math.max(before.length, after.length)}
-                  status={person.status}
+                  person={person}
                   label={labels[i]}
                 />
               </div>

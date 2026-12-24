@@ -372,7 +372,7 @@ test.skipIf(!up)(
         crowd: 1,
       });
       expect(result.seats[0].persona).toEqual({ ...initial.seats[3].persona, hands: "mouse" });
-      expect(result.seats[0].status).toBe("reached");
+      expect(result.seats[0]).toMatchObject({ status: "reached", goal_outcome: "completed" });
       expect(result.pair.original.status).toBe("left");
       expect(result.pair.evidence.target).toBe("Add");
       await page.getByText(/first recorded difference was at step 1/).waitFor();

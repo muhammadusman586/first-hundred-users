@@ -9,6 +9,7 @@ import { POST as createRun } from "@/app/api/runs/route";
 import { inside, launch } from "@/lib/browser";
 import { db, rows } from "@/lib/db";
 import { listen } from "@/lib/listen";
+import { snapshot } from "@/lib/views";
 import { startRun } from "@/lib/runs";
 import { dropShots } from "@/lib/shots";
 import { claim, walk, wrapUp } from "@/worker/crowd";
@@ -263,4 +264,17 @@ test("an expired visitor cannot record a step or revive its lease", async () => 
   await walk(inside(browser), job);
   expect(await rows("select 1 from steps where visit_id = $1", [job.id])).toEqual([]);
   expect(await claim()).toMatchObject({ id: job.id, run_id: run.id, attempts: 2 });
+});
+
+test("a visitor who stops at the final send meets the goal without completing it", async () => {
+  const run = await startRun("user_test", {
+    url: url + "/details?box=chaunsa&name=Ali&address=Home&phone=%2B923001234567",
+    goal,
+    crowd: 1,
+    maySubmit: false,
+  });
+  const job = (await claim())!;
+  await walk(inside(browser), job);
+  const data = await snapshot("user_test", run.id);
+  expect(data?.seats[0]).toMatchObject({ status: "reached", goal_outcome: "ready" });
 });

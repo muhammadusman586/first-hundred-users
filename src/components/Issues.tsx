@@ -222,7 +222,7 @@ function Detail({ hurt: { issue, proof, groups, only, later }, run }: { hurt: Hu
                 <button
                   type="button"
                   aria-pressed={i === at}
-                  aria-label={`${seat.persona.name}, ${doing[seat.status]}`}
+                  aria-label={`${seat.persona.name}, ${doing(seat)}`}
                   title={seat.persona.name}
                   onClick={() => setAt(i)}
                   className="grid size-11 place-items-center rounded-full transition-colors hover:bg-tint-strong aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-inset"
@@ -246,7 +246,7 @@ function Detail({ hurt: { issue, proof, groups, only, later }, run }: { hurt: Hu
               <div>
                 <p className="font-medium">
                   {one.seat.persona.name}, {one.seat.persona.age}{" "}
-                  <span className="font-normal text-muted">{doing[one.seat.status]}</span>
+                  <span className="font-normal text-muted">{doing(one.seat)}</span>
                 </p>
                 {one.snag && <p className="mt-1.5 text-sm text-bad">{one.snag}</p>}
                 {one.thought && <p className="mt-1.5 text-sm text-ink-2">“{one.thought}”</p>}

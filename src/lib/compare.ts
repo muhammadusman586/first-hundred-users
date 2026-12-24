@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { outcome } from "./outcomes";
 import { rows } from "./db";
 import { isId } from "./http";
 import type { Issue, Step } from "./types";
@@ -188,6 +189,6 @@ export async function comparison(owner: string, id: string) {
     before,
     after,
     groups,
-    changed: pairs.filter((p) => p.before.status !== p.after.status),
+    changed: pairs.filter((p) => outcome(p.before) !== outcome(p.after)),
   };
 }

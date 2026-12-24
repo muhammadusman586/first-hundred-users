@@ -69,11 +69,11 @@ export async function create(params: Params) {
       }),
     };
   }
-  if (keys.includes("reached") && content.includes(goal)) {
+  if (keys.includes("outcome") && content.includes(goal)) {
     return {
       usage,
       output_text: JSON.stringify({
-        reached: content.includes('On "Basket'),
+        outcome: content.includes('On "Basket') ? "completed" : "unmet",
         evidence: "The basket opened with a box inside.",
       }),
     };
@@ -105,11 +105,15 @@ export async function create(params: Params) {
       }),
     };
   }
-  if (keys.includes("reached"))
+  if (keys.includes("outcome"))
     return {
       usage,
       output_text: JSON.stringify({
-        reached: /Your order is placed/.test(content),
+        outcome: /Your order is placed/.test(content)
+          ? "completed"
+          : content.includes('finished "Place order"')
+            ? "ready"
+            : "unmet",
         evidence: "checked",
       }),
     };

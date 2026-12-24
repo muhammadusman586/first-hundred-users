@@ -185,3 +185,35 @@ test("a partial visit still shows the results after a stop", () => {
   expect(html).toContain("1 of 2 got there");
   expect(html).not.toContain("Start again");
 });
+
+test("results and comparisons split final sends from completed goals", () => {
+  const before: Snapshot = {
+    ...data,
+    seats: data.seats.map((s, i) => ({
+      ...s,
+      status: "reached",
+      goal_outcome: i ? "completed" : "ready",
+      steps: 1,
+      last_page: "/",
+    })),
+  };
+  const after: Snapshot = {
+    ...before,
+    seats: before.seats.map((s) => ({ ...s, goal_outcome: "completed" })),
+  };
+  const results = renderToStaticMarkup(<Crowd first={before} />);
+  expect(results).toContain("2 of 2 got there");
+  expect(results).toContain("Completed: 1\nReady to send: 1");
+  const comparison = renderToStaticMarkup(
+    <Comparison
+      before={before}
+      after={after}
+      groups={{ gone: [], new: [], still: [], unreached: [], uncertain: [] }}
+      changed={[{ before: before.seats[0], after: after.seats[0] }]}
+    />,
+  );
+  expect(comparison).toContain("Completed: 1 · Ready to send: 1");
+  expect(comparison).toContain("Completed: 2");
+  expect(comparison).toContain("Before </span>Ready to send");
+  expect(comparison).toContain("After </span>Completed");
+});

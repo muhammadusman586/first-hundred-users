@@ -1,3 +1,4 @@
+import { outcome, outcomes } from "@/lib/outcomes";
 import {
   Eye,
   Hourglass,
@@ -9,11 +10,15 @@ import {
   Wifi,
   type LucideIcon,
 } from "lucide-react";
-import type { Persona, VisitStatus } from "@/lib/types";
+import type { Persona, Visit, VisitStatus } from "@/lib/types";
 
 export const pageName = (path: string) => (path === "/" ? "Front page" : path);
 export const people = (n: number) => `${n} ${n === 1 ? "visitor" : "visitors"}`;
-export const doing: Record<VisitStatus, string> = {
+export function doing(visit: Pick<Visit, "status" | "goal_outcome">) {
+  return visit.goal_outcome ? outcomes[outcome(visit)] : actions[visit.status];
+}
+
+const actions: Record<VisitStatus, string> = {
   waiting: "waiting outside",
   visiting: "looking around",
   reached: "got there",

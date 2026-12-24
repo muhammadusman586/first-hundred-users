@@ -42,6 +42,7 @@ export type Visit = {
   persona: Persona;
   status: VisitStatus;
   attempts: number;
+  goal_outcome?: "completed" | "ready" | null;
   ending: string | null;
   last_page: string | null;
   shots_gone?: boolean;

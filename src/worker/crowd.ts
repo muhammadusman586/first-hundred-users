@@ -44,10 +44,16 @@ export async function walk(enter: Enter, job: Job, signal?: AbortSignal) {
         mine,
       )
     ).length > 0;
-  const end = (status: string, ending: string | null, page?: string, reason?: KeyError["reason"]) =>
+  const end = (
+    status: string,
+    ending: string | null,
+    page?: string,
+    reason?: KeyError["reason"],
+    outcome?: Visit["goal_outcome"],
+  ) =>
     db().query(
-      "update visits set status = $3, ending = $4, failure_reason = $6, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
-      [...mine, status, ending, page ?? null, reason ?? null],
+      "update visits set status = $3, ending = $4, failure_reason = $6, goal_outcome = $7, last_page = coalesce($5, last_page), finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'visiting' and lease_until > now()",
+      [...mine, status, ending, page ?? null, reason ?? null, outcome ?? null],
     );
   const beat = setInterval(() => {
     db()
@@ -120,7 +126,8 @@ export async function walk(enter: Enter, job: Job, signal?: AbortSignal) {
         goOn,
       },
     );
-    if (result) await end(result.status, result.ending, result.page);
+    if (result)
+      await end(result.status, result.ending, result.page, undefined, result.goal_outcome);
     else await end("stopped", null);
   } catch (error) {
     if (error instanceof VisitEnded) return void (await end("stopped", null));

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Enter, Thing, View } from "./browser";
 import { successRule } from "./policy";
 import { ask, picture, words, type Model } from "./openai";
-import type { Persona, Step } from "./types";
+import type { Persona, Step, Visit } from "./types";
 
 export const VISITOR = (process.env.VISITOR_MODEL ?? "gpt-6.1-terra") as Model;
 
@@ -48,7 +48,14 @@ const Move = z.object({
   text: z.string().nullable().describe("What to type, or the choice to pick"),
 });
 
-const Check = z.object({ reached: z.boolean(), evidence: z.string().describe("At most 25 words") });
+const Check = z.object({
+  outcome: z
+    .enum(["completed", "ready", "unmet"])
+    .describe(
+      "completed if the goal is visibly complete, ready if all required details are filled and only the final send, payment or confirmation remains, otherwise unmet",
+    ),
+  evidence: z.string().describe("At most 25 words"),
+});
 
 const eyes = {
   sharp: "",
@@ -108,7 +115,11 @@ const list = (view: View, who: Persona) =>
 const where = (view: View) =>
   /^https?:/.test(view.url) ? new URL(view.url).pathname : "Page did not open";
 
-export type Ending = { status: "reached" | "left"; ending: string; page: string };
+export type Ending = Pick<Visit, "goal_outcome"> & {
+  status: "reached" | "left";
+  ending: string;
+  page: string;
+};
 export type Hooks = {
   step: (step: Omit<Step, "visit_id">, image: Buffer) => Promise<boolean | void>;
   after: (n: number, result: string) => Promise<void>;
@@ -126,7 +137,7 @@ export async function visit(
   hooks: Hooks,
 ): Promise<Ending | null> {
   const visitor = await enter(home, who, maySubmit);
-  const done = async (view: View, story: string[]) => {
+  const done = async (view: View, story: string[], timedOut = false): Promise<Ending> => {
     const { answer } = await ask(
       load,
       "gpt-6.1-terra",
@@ -136,7 +147,16 @@ export async function visit(
       "low",
       hooks.spent,
     );
-    return answer;
+    const page = where(view);
+    if (answer.outcome === "completed" || (answer.outcome === "ready" && !maySubmit))
+      return { status: "reached", goal_outcome: answer.outcome, ending: answer.evidence, page };
+    return {
+      status: "left",
+      ending: timedOut
+        ? "Ran out of time before getting there."
+        : `Thought it was done, but it was not. ${answer.evidence}`,
+      page,
+    };
   };
   try {
     await visitor.open();
@@ -160,12 +180,7 @@ export async function visit(
         story[story.length - 1] += ` Then: ${result}`;
         await hooks.after(n - 1, result);
       } else story.push(...visitor.takeNotes());
-      if (effort >= who.steps || n > 40) {
-        const check = await done(view, story);
-        return check.reached
-          ? { status: "reached", ending: check.evidence, page }
-          : { status: "left", ending: "Ran out of time before getting there.", page };
-      }
+      if (effort >= who.steps || n > 40) return await done(view, story, true);
 
       const { answer } = await ask(
         load,
@@ -219,16 +234,7 @@ export async function visit(
       );
 
       if (action === "leave") return { status: "left", ending: answer.thought, page };
-      if (action === "finished") {
-        const check = await done(view, story);
-        return check.reached
-          ? { status: "reached", ending: check.evidence, page }
-          : {
-              status: "left",
-              ending: `Thought it was done, but it was not. ${check.evidence}`,
-              page,
-            };
-      }
+      if (action === "finished") return await done(view, story);
       if (refused) visitor.notes.push(refused);
       else
         await visitor.act(action, thing, answer.text ?? "").catch((error: Error) => {

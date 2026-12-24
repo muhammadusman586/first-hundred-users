@@ -1,4 +1,5 @@
 "use client";
+import { outcome, outcomes } from "@/lib/outcomes";
 import {
   ArrowDown,
   ArrowLeft,
@@ -41,7 +42,7 @@ const acts: Record<string, { icon: LucideIcon; say: (s: Step) => string }> = {
   scroll_up: { icon: ArrowUp, say: () => "Scrolled up" },
   back: { icon: Undo2, say: () => "Went back" },
   wait: { icon: Hourglass, say: () => "Waited" },
-  finished: { icon: Flag, say: () => "Finished" },
+  finished: { icon: Flag, say: () => "Stopped to check the goal" },
   leave: { icon: DoorOpen, say: () => "Gave up" },
 };
 
@@ -50,15 +51,21 @@ const act = (s: Step) => ({
   text: acts[s.action]?.say(s) ?? s.action,
 });
 
-const ends: Record<Visit["status"], { icon: LucideIcon; tone: Tone; say: (n: number) => string }> =
-  {
-    reached: { icon: CircleCheck, tone: "green", say: (n) => `Got there in ${n} steps` },
-    left: { icon: DoorOpen, tone: "rose", say: (n) => `Gave up at step ${n}` },
-    visiting: { icon: Clock, tone: "orange", say: () => "Still inside" },
-    waiting: { icon: Clock, tone: "plain", say: () => "Not inside yet" },
-    failed: { icon: TriangleAlert, tone: "amber", say: () => "Could not finish" },
-    stopped: { icon: TriangleAlert, tone: "amber", say: () => "Sent home early" },
-  };
+const ends: Record<
+  Visit["status"],
+  { icon: LucideIcon; tone: Tone; say: (n: number, visit: Visit) => string }
+> = {
+  reached: {
+    icon: CircleCheck,
+    tone: "green",
+    say: (n, v) => `${outcomes[outcome(v)]} in ${n} steps`,
+  },
+  left: { icon: DoorOpen, tone: "rose", say: (n) => `Gave up at step ${n}` },
+  visiting: { icon: Clock, tone: "orange", say: () => "Still inside" },
+  waiting: { icon: Clock, tone: "plain", say: () => "Not inside yet" },
+  failed: { icon: TriangleAlert, tone: "amber", say: () => "Could not finish" },
+  stopped: { icon: TriangleAlert, tone: "amber", say: () => "Sent home early" },
+};
 
 export function Replay({
   runId,
@@ -263,7 +270,7 @@ export function Replay({
       <Card className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
         <IconTile icon={end.icon} tone={end.tone} />
         <div className="min-w-0 flex-1 basis-56">
-          <h2 className="font-medium">{end.say(steps.length)}</h2>
+          <h2 className="font-medium">{end.say(steps.length, visit)}</h2>
           {visit.ending && <p className="mt-0.5 text-sm text-ink-2">{visit.ending}</p>}
         </div>
         {step && visit.status === "left" && (
