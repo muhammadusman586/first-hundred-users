@@ -12,6 +12,39 @@ export async function keyStatus(owner: string) {
   return status ?? null;
 }
 
+async function verify(value: string) {
+  await requestWithKey(
+    value,
+    async (client) => {
+      await client.models.list();
+    },
+    10000,
+  );
+}
+
+export async function checkKey(owner: string) {
+  const [key] = await rows<SavedKey>(
+    `
+ update api_keys set check_started_at=statement_timestamp()
+ where owner_id=$1 and (check_started_at is null or check_started_at<=statement_timestamp()-interval '1 minute')
+ returning encrypted_value, secret_version`,
+    [owner],
+  );
+  if (!key) {
+    if (!(await keyStatus(owner))) throw new KeyError("missing");
+    return null;
+  }
+  await verify(decrypt(owner, key));
+  const [status] = await rows<KeyStatus>(
+    `
+ update api_keys set checked_at=now() where owner_id=$1 and encrypted_value=$2
+ returning last4, created_at, checked_at`,
+    [owner, key.encrypted_value],
+  );
+  if (!status) throw new KeyError("removed");
+  return status;
+}
+
 export async function saveKey(owner: string, input: string) {
   const value = input.trim();
   if (value.length < 12) throw new KeyError("incomplete");
@@ -22,13 +55,7 @@ export async function saveKey(owner: string, input: string) {
   } catch {
     throw new KeyError("vault");
   }
-  await requestWithKey(
-    value,
-    async (client) => {
-      await client.models.list();
-    },
-    10000,
-  );
+  await verify(value);
   const [status] = await rows<KeyStatus>(
     `
     insert into api_keys (owner_id, encrypted_value, last4, secret_version)
@@ -42,12 +69,16 @@ export async function saveKey(owner: string, input: string) {
   return status;
 }
 
+type SavedKey = { encrypted_value: Buffer; secret_version: number };
 export async function readKey(owner: string) {
-  const [row] = await rows<{ encrypted_value: Buffer; secret_version: number }>(
+  const [row] = await rows<SavedKey>(
     "select encrypted_value, secret_version from api_keys where owner_id = $1",
     [owner],
   );
   if (!row) throw new KeyError("missing");
+  return decrypt(owner, row);
+}
+function decrypt(owner: string, row: SavedKey) {
   try {
     return unseal(owner, row.encrypted_value, row.secret_version);
   } catch {

@@ -1,3 +1,4 @@
+import { dropShots } from "./shots";
 import type { PoolClient } from "pg";
 import { withOwnerLock } from "./visitLimits";
 import { cache } from "react";
@@ -117,4 +118,26 @@ export async function stopRun(owner: string, id: string, reading = false) {
   } finally {
     client.release();
   }
+}
+
+export async function removeRuns(owner: string, id?: string) {
+  const removed = await withOwnerLock(owner, async (client) => {
+    const { rows } = await client.query<{ id: string }>(
+      `
+ with removed as (
+ delete from runs where owner_id=$1 and ($2::uuid is null or id=$2)
+ and (status in ('done','stopped','failed') or
+ ($2::uuid is not null and (status='reading' or
+ (status='visiting' and not exists (select 1 from visits where run_id=runs.id and status in ('waiting','visiting'))))))
+ returning id,owner_id,created_at,cost,status
+ ), recorded as (
+ insert into deleted_visit_usage (owner_id,created_at,cost,finished)
+ select owner_id,created_at,cost,status='done' from removed
+ ) select id from removed`,
+      [owner, id],
+    );
+    return rows;
+  });
+  for (const run of removed) await dropShots(run.id);
+  return removed.length;
 }
