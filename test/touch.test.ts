@@ -1,0 +1,258 @@
+import { chromium, firefox, webkit, type Browser, type Locator, type Page } from "playwright";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+const app = process.env.UI_URL ?? "http://127.0.0.1:3053";
+const shop = process.env.UI_SHOP ?? "http://127.0.0.1:3061";
+const goal = "Order one box of mangoes to be delivered to your home.";
+const up = await fetch(app)
+  .then((r) => r.ok)
+  .catch(() => false);
+const login = up && process.env.FHU_TEST_LOGIN === "1";
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const types = { chromium, firefox, webkit };
+const names = Object.keys(types) as (keyof typeof types)[];
+const browsers = new Map<string, Browser>();
+const live = new Map<string, Reach[] | string>();
+const ids: string[] = [];
+let later = "";
+
+type Reach = {
+  name: string;
+  height: number;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  own: boolean;
+};
+
+if (up)
+  for (const name of names)
+    await types[name]
+      .launch()
+      .then((browser) => browsers.set(name, browser))
+      .catch(() => console.warn(`${name} is not installed: run "npx playwright install ${name}"`));
+
+const json = { "content-type": "application/json" };
+
+async function finished(id: string, ms = 150000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const snap = await (await fetch(`${app}/api/runs/${id}`)).json();
+    if (["done", "stopped", "failed"].includes(snap.run.status)) return snap;
+    if (Date.now() > end) throw new Error("did not finish");
+    await sleep(1000);
+  }
+}
+
+const phone = async (browser: Browser) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  await context.addInitScript(() => localStorage.setItem("theme", "dark"));
+  return context;
+};
+
+const reach = (target: Locator): Promise<Reach> =>
+  target.evaluate((el): Reach => {
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const owns = (py: number) => {
+      const hit = document.elementFromPoint(x, py);
+      return !!hit && el.contains(hit);
+    };
+    let top = y;
+    while (top > y - 80 && owns(top - 0.5)) top -= 0.5;
+    let bottom = y;
+    while (bottom < y + 80 && owns(bottom + 0.5)) bottom += 0.5;
+    return {
+      name: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40),
+      height: bottom - top,
+      top: top + scrollY,
+      bottom: bottom + scrollY,
+      left: box.left,
+      right: box.right,
+      own: owns(y),
+    };
+  });
+
+const reaches = async (page: Page, target: Locator) => {
+  const count = await target.count();
+  const out: Reach[] = [];
+  for (let i = 0; i < count; i++) out.push(await reach(target.nth(i)));
+  return out;
+};
+
+const judge = (found: Reach[], least = 1) => {
+  expect(found.length).toBeGreaterThanOrEqual(least);
+  for (const r of found) {
+    expect(r.own, `${r.name} is covered by something else`).toBe(true);
+    expect(r.height, `${r.name} is ${r.height} px tall`).toBeGreaterThanOrEqual(43);
+  }
+  for (const a of found)
+    for (const b of found)
+      if (a !== b && a.left < b.right && b.left < a.right)
+        expect(a.bottom <= b.top || b.bottom <= a.top, `${a.name} and ${b.name} overlap`).toBe(
+          true,
+        );
+};
+
+beforeAll(async () => {
+  if (!login) return;
+  const key = await fetch(app + "/api/key", {
+    method: "PUT",
+    headers: json,
+    body: JSON.stringify({ key: "synthetic-browser-1234" }),
+  });
+  expect(key.status).toBe(200);
+  const first = await fetch(`${app}/api/runs`, {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({ url: shop, goal, crowd: 5, maySubmit: true, allowed: true }),
+  });
+  expect(first.status).toBe(201);
+  const { id } = await first.json();
+  ids.push(id);
+  expect((await finished(id)).run.status).toBe("done");
+  const again = await fetch(`${app}/api/runs/${id}/again`, { method: "POST" });
+  expect(again.status).toBe(201);
+  later = (await again.json()).id;
+  ids.push(later);
+  await Promise.all(
+    [...browsers].map(async ([name, browser]) => {
+      const context = await phone(browser);
+      try {
+        const page = await context.newPage();
+        await page.goto(`${app}/run/${later}`);
+        const avatars = page.locator("[data-seat] a");
+        await avatars.first().waitFor({ timeout: 25000 });
+        await sleep(500);
+        live.set(name, await reaches(page, avatars));
+      } catch (error) {
+        live.set(name, String(error));
+      } finally {
+        await context.close();
+      }
+    }),
+  );
+  await finished(later);
+}, 400000);
+
+afterAll(async () => {
+  for (const id of ids) await fetch(`${app}/api/runs/${id}`, { method: "DELETE" }).catch(() => {});
+  await Promise.all([...browsers.values()].map((browser) => browser.close()));
+});
+
+for (const name of names) {
+  const check = (label: string, body: (page: Page) => Promise<void>) =>
+    test.skipIf(!login)(
+      `${name}: ${label}`,
+      async () => {
+        const browser = browsers.get(name);
+        if (!browser) return;
+        const context = await phone(browser);
+        try {
+          await body(await context.newPage());
+        } finally {
+          await context.close();
+        }
+      },
+      60000,
+    );
+
+  test.skipIf(!login)(`${name}: live visitor links are tall enough to tap`, () => {
+    if (!browsers.has(name)) return;
+    const found = live.get(name);
+    expect(typeof found, String(found)).toBe("object");
+    judge(found as Reach[], 5);
+  });
+
+  check("the overview stat links open from anywhere on the card", async (page) => {
+    await page.goto(`${app}/app`);
+    const links = page.locator("h2 > a");
+    judge(await reaches(page, links), 4);
+  });
+
+  check("the breadcrumb and the website link on a finished visit are tall enough", async (page) => {
+    await page.goto(`${app}/run/${later}`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
+    const host = page.locator('a[target="_blank"]').first();
+    judge([...(await reaches(page, crumb)), ...(await reaches(page, host))], 2);
+    const widths = await page
+      .locator(".stagger > *")
+      .evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().width * 10) / 10),
+      );
+    const wide = widths.filter((w) => w > 350);
+    expect(wide.length).toBeGreaterThan(1);
+    expect(new Set(wide).size).toBe(1);
+  });
+
+  check("the website link on a replay and the step slider are tall enough", async (page) => {
+    const snap = await (await fetch(`${app}/api/runs/${later}`)).json();
+    const seat = snap.seats.find((s: { steps: number }) => s.steps > 1) ?? snap.seats[0];
+    await page.goto(`${app}/run/${later}/visitor/${seat.id}?step=2`);
+    await page.getByRole("button", { name: /^2\b/ }).waitFor();
+    const found = [
+      ...(await reaches(page, page.locator("a:has(.lucide-arrow-left)").first())),
+      ...(await reaches(page, page.getByRole("slider", { name: "Step" }))),
+    ];
+    judge(found, 2);
+    const steps = await reaches(page, page.locator("ol button"));
+    judge(steps, 2);
+  });
+
+  check("the compare links are tall enough", async (page) => {
+    await page.goto(`${app}/run/${later}/compare`);
+    await page.getByText("Visit comparison").waitFor();
+    const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
+    const scores = page
+      .locator("a:has(.lucide-arrow-up-right)")
+      .filter({ hasText: /^(Earlier|Repeat) visit/ });
+    judge([...(await reaches(page, crumb)), ...(await reaches(page, scores))], 3);
+  });
+
+  check("the visitor count options and the permission rows are tall enough", async (page) => {
+    await page.goto(`${app}/app/new`);
+    await page.locator("input[type=radio]").first().waitFor({ state: "attached" });
+    judge(await reaches(page, page.locator("label:has(input[type=radio])")), 5);
+    const rows = await reaches(page, page.locator("label:has(input[type=checkbox])"));
+    for (const row of rows) expect(row.height).toBeGreaterThanOrEqual(43);
+    const box = await page.locator("input[type=checkbox]").last().boundingBox();
+    expect(box?.width).toBe(20);
+    await page
+      .locator("input[type=checkbox]")
+      .last()
+      .evaluate((el) => ((el as HTMLInputElement).checked = false));
+    const row = page.locator("label:has(input[type=checkbox])").last();
+    const at = await row.boundingBox();
+    await page.touchscreen.tap(at!.x + at!.width - 4, at!.y + at!.height - 4);
+    expect(await page.locator("input[type=checkbox]").last().isChecked()).toBe(true);
+  });
+
+  test.skipIf(!login)(
+    `${name}: a mouse on a wide screen gets no larger tap areas`,
+    async () => {
+      const browser = browsers.get(name);
+      if (!browser) return;
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      try {
+        const page = await context.newPage();
+        await page.goto(`${app}/run/${later}`);
+        const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
+        const [found] = await reaches(page, crumb);
+        expect(found.height).toBeLessThan(30);
+        expect(await crumb.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+        const host = page.locator('a[target="_blank"]').first();
+        expect(await host.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+      } finally {
+        await context.close();
+      }
+    },
+    60000,
+  );
+}
