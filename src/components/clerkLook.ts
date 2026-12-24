@@ -14,7 +14,7 @@ export const clerkVariables = {
 };
 
 const touch = "max-md:min-h-11!";
-const field = "border! border-field! bg-tint! min-h-11! shadow-none!";
+const field = "border! border-field! bg-tint! not-[[type=checkbox]]:min-h-11! shadow-none!";
 
 export const profileLook = {
   variables: clerkVariables,
