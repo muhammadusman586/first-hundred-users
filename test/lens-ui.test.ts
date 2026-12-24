@@ -321,6 +321,73 @@ test.skipIf(!up)(
   200000,
 );
 
+async function reviewProblem(page: Page, id: string) {
+  const choices = page.getByRole("group", { name: "Your review" });
+  const confirm = choices.getByRole("button", { name: "Confirmed", exact: true });
+  const cannot = choices.getByRole("button", { name: "Couldn't reproduce" });
+  const mark = async (name: string) => {
+    const response = page.waitForResponse((r) => r.url().endsWith("/review"));
+    await choices.getByRole("button", { name, exact: true }).press("Enter");
+    expect((await response).status()).toBe(204);
+    await page
+      .locator('[aria-label="Your review"] [aria-disabled=true]')
+      .first()
+      .waitFor({ state: "detached" });
+  };
+  await choices.waitFor();
+  const boxes = await choices.getByRole("button").evaluateAll((items) =>
+    items.map((item) => {
+      const { top, width, height } = item.getBoundingClientRect();
+      return [top, width, height];
+    }),
+  );
+  expect(boxes).toHaveLength(3);
+  for (const [top, width, height] of boxes) {
+    expect(top).toBe(boxes[0][0]);
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
+  await mark("Confirmed");
+  await page.reload();
+  await confirm.waitFor();
+  expect(await confirm.getAttribute("aria-pressed")).toBe("true");
+  await page.route("**/review", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await cannot.press("Enter");
+  await page.getByText(/Couldn’t save your review/).waitFor();
+  expect(await confirm.getAttribute("aria-pressed")).toBe("true");
+  await mark("Confirmed");
+  expect(await confirm.getAttribute("aria-pressed")).toBe("false");
+  await mark("Couldn't reproduce");
+  expect(await cannot.getAttribute("aria-pressed")).toBe("true");
+  await mark("Dismissed");
+  await page.getByText("All reported problems have been dismissed.").waitFor();
+  expect(await page.getByText("Copy as bug report").count()).toBe(0);
+  await page.locator("#dismissed > summary:focus").waitFor();
+  expect(await page.locator("#dismissed").getAttribute("open")).toBeNull();
+  expect(
+    await page
+      .getByRole("heading", { name: "Problems", exact: true })
+      .locator("xpath=../..")
+      .locator("p")
+      .first()
+      .textContent(),
+  ).toBe("0");
+  await page.goto(app + "/app/problems");
+  await page.getByText("All reported problems have been dismissed.").first().waitFor();
+  await page.getByText("Dismissed (1)").press("Enter");
+  await page.getByRole("link", { name: /Add is out of keyboard reach/ }).click();
+  const restore = page.getByRole("button", { name: /Restore Add/ });
+  await restore.waitFor();
+  const response = page.waitForResponse((r) => r.url().endsWith("/review"));
+  await restore.press("Enter");
+  expect((await response).status()).toBe(204);
+  await page.locator("#problems button[aria-expanded]:focus").waitFor();
+  await page.goto(app + "/run/" + id + "?issue=1");
+  await confirm.waitFor();
+  expect(await confirm.getAttribute("aria-pressed")).toBe("false");
+  await mark("Confirmed");
+}
+
 test.skipIf(!up)(
   "copy a snag and retry the affected visitor with a mouse",
   async () => {
@@ -353,9 +420,11 @@ test.skipIf(!up)(
       await page.waitForURL(`${app}/run/${id}#visit-again`);
       await page.getByRole("button", { name: "Visit again" }).waitFor();
       await page.goto(`${app}/run/${id}?issue=1`);
+      await reviewProblem(page, id);
       await page.getByRole("button", { name: "Copy as bug report" }).click();
       await page.getByText("Report copied").waitFor();
       const report = await page.evaluate(() => navigator.clipboard.readText());
+      expect(report).toContain("Confirmed by a person");
       expect(report).toContain("keyboard only");
       expect(report).toContain("Use a native button for Add.");
       expect(report).toContain(`/run/${id}/visitor/${initial.seats[3].id}?step=1`);

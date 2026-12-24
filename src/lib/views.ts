@@ -1,3 +1,4 @@
+import { issueTotals, reviewOrder } from "./issueQueries";
 import { rows } from "./db";
 import { getRun } from "./runs";
 import type { Issue, Run, Step, Visit } from "./types";
@@ -43,12 +44,12 @@ export async function snapshot(owner: string, id: string): Promise<Snapshot | un
       [id, owner],
     ),
     rows<Issue>(
-      `select i.id, i.rank, i.title, i.why, i.fix, i.page, i.visitors, i.stopped, i.suggested_rank, coalesce((
+      `select i.id, i.review, i.reviewed_at, i.rank, i.title, i.why, i.fix, i.page, i.visitors, i.stopped, i.suggested_rank, coalesce((
       select jsonb_agg(e.item || jsonb_build_object('snag', s.snag, 'thought', s.thought, 'box', s.box) order by e.position)
       from jsonb_array_elements(i.evidence) with ordinality as e(item, position)
       left join visits v on v.run_id = i.run_id and v.id = (e.item->>'visit')::uuid
       left join steps s on s.visit_id = v.id and s.n = (e.item->>'n')::int
-    ), '[]'::jsonb) as evidence from issues i where run_id = $1 and run_id in (select id from runs where owner_id=$2) order by rank`,
+    ), '[]'::jsonb) as evidence from issues i where run_id = $1 and run_id in (select id from runs where owner_id=$2) order by ${reviewOrder}, rank`,
       [id, owner],
     ),
     rows<{ away: boolean }>(
@@ -96,8 +97,7 @@ export const pastRuns = (owner: string) =>
     `select r.id, r.url, r.goal, r.crowd, r.status, r.created_at,
   (select count(*)::int from visits where run_id = r.id and status = 'reached') as reached,
   (select count(*)::int from visits where run_id = r.id and status = 'left') as "gaveUp",
-  (select title from issues where run_id = r.id order by rank limit 1) as top,
-  (select count(*)::int from issues where run_id = r.id) as issues
+  ${issueTotals}
   from runs r where r.owner_id=$1 order by r.created_at desc limit 20`,
     [owner],
   );

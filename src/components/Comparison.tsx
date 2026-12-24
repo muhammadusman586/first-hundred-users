@@ -1,3 +1,4 @@
+import { labels } from "@/lib/review";
 import { breakdown, outcome, outcomes } from "@/lib/outcomes";
 import Link from "next/link";
 import { successRule } from "@/lib/policy";
@@ -98,6 +99,9 @@ function Proof({ label, data, issue }: { label: string; data: Snapshot; issue: I
       <p className="text-muted">
         <span className="lg:sr-only">{label} · </span>
         <span className="font-mono text-ink tabular-nums">{issue.visitors}</span> affected
+        <span className="ml-2 font-medium text-ink-2">
+          {issue.review ? labels[issue.review] : "Unreviewed"}
+        </span>
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {links.slice(0, 3)}
@@ -139,6 +143,9 @@ function Outcome({ seat, id, label }: { seat: Seat; id: string; label: string })
 const columns = "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-6";
 
 export function Comparison({ before, after, groups, changed }: Result) {
+  const dismissed = [before, after].flatMap((data) =>
+    data.issues.filter((i) => i.review === "dismissed").map((issue) => ({ data, issue })),
+  );
   const found = sections.filter(([key]) => groups[key].length > 0);
   return (
     <div className="wrap-anywhere">
@@ -211,7 +218,14 @@ export function Comparison({ before, after, groups, changed }: Result) {
       </p>
       {!found.length ? (
         <div className="mt-4">
-          <Empty icon={Info} title="Neither crowd reported a problem" />
+          <Empty
+            icon={Info}
+            title={
+              dismissed.length
+                ? "All reported problems have been dismissed."
+                : "Neither crowd reported a problem"
+            }
+          />
         </div>
       ) : (
         <>
@@ -303,6 +317,22 @@ export function Comparison({ before, after, groups, changed }: Result) {
             ))}
           </Card>
         </>
+      )}
+      {dismissed.length > 0 && (
+        <details className="mt-4 rounded-xl border border-line bg-card px-5 text-sm">
+          <summary className="min-h-11 py-3 font-medium text-muted">
+            Dismissed ({dismissed.length})
+          </summary>
+          {dismissed.map(({ data, issue }) => (
+            <Link
+              key={issue.id}
+              className="flex min-h-11 items-center border-t border-line py-2 hover:underline"
+              href={`/run/${data.run.id}?dismissed=${issue.rank}#dismissed`}
+            >
+              {data === before ? "Earlier visit" : "Repeat visit"} · {issue.title}
+            </Link>
+          ))}
+        </details>
       )}
     </div>
   );

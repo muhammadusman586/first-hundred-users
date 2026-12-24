@@ -1,3 +1,5 @@
+import { issueTotals, reviewOrder } from "./issueQueries";
+import type { Review } from "./review";
 import { cache } from "react";
 import { rows } from "./db";
 import type { Persona, Run, VisitStatus } from "./types";
@@ -18,6 +20,7 @@ export type Trip = Pick<Run, "id" | "url" | "goal" | "crowd" | "status" | "creat
   reached: number;
   gaveUp: number;
   issues: number;
+  dismissed: number;
   top: string | null;
 };
 
@@ -26,6 +29,7 @@ export type Problem = {
   run_id: string;
   site: string;
   rank: number;
+  review: Review | null;
   title: string;
   fix: string;
   page: string;
@@ -49,8 +53,8 @@ export const trips = cache(async (owner: string): Promise<Trip[]> => {
   const found = await rows<Omit<Trip, "site" | "reached" | "gaveUp">>(
     `select r.id, r.url, r.goal, r.crowd, r.status, r.created_at, r.cost::float8 as cost, r.source_visit is not null as single,
     coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'persona', v.persona, 'status', v.status, 'page', v.last_page, 'ending', v.ending) order by v.seat) from visits v where v.run_id = r.id), '[]'::jsonb) as guests,
-    (select count(*)::int from issues where run_id = r.id) as issues,
-    (select title from issues where run_id = r.id order by rank limit 1) as top
+    ${issueTotals},
+    (select count(*)::int from issues where run_id = r.id and review = 'dismissed') as dismissed
     from runs r where r.owner_id=$1 order by r.created_at desc limit 200`,
     [owner],
   );
@@ -73,12 +77,15 @@ export function latest(all: Trip[]) {
   return [...seen.values()];
 }
 
-export async function problems(owner: string, all: Trip[]): Promise<Problem[]> {
+export async function problems(owner: string, all: Trip[], dismissed = false): Promise<Problem[]> {
   const from = new Map(latest(all).map((t) => [t.id, t]));
   if (!from.size) return [];
   const found = await rows<Omit<Problem, "site" | "crowd">>(
-    "select id, run_id, rank, title, fix, page, visitors, stopped from issues where run_id in (select id from runs where owner_id=$2) and run_id = any($1::uuid[]) order by stopped desc, visitors desc, rank",
-    [[...from.keys()], owner],
+    `select id, run_id, rank, review, title, fix, page, visitors, stopped from issues
+      where run_id in (select id from runs where owner_id = $2) and run_id = any($1::uuid[])
+      and (review is not distinct from 'dismissed') = $3
+      order by ${reviewOrder}, stopped desc, visitors desc, rank`,
+    [[...from.keys()], owner, dismissed],
   );
   return found.map((p) => ({
     ...p,

@@ -32,6 +32,12 @@ export function bugReport(
   return [
     "# " + literal(issue.title),
     "",
+    issue.review === "confirmed"
+      ? "Confirmed by a person"
+      : issue.review === "unreproduced"
+        ? "A person couldn't reproduce this"
+        : "Not reviewed by a person yet",
+    "",
     "**Page** " + literal(new URL(run.url).origin + last.page),
     "",
     "**Goal** " + literal(run.goal),

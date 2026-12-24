@@ -14,7 +14,7 @@ export default async function Problems({
   const owner = await requireAccount();
   const [everything, { site }] = await Promise.all([trips(owner), searchParams]);
   const all = only(everything, site);
-  const found = await problems(owner, all);
+  const [found, hidden] = await Promise.all([problems(owner, all), problems(owner, all, true)]);
   const count = (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`;
   return (
     <div className="stagger grid gap-5">
@@ -34,10 +34,18 @@ export default async function Problems({
             href={`/run/${t.id}`}
             link="Open visit"
           >
-            <ProblemRows problems={own} />
+            <ProblemRows problems={own} allDismissed={t.dismissed > 0} />
           </Panel>
         );
       })}
+      {hidden.length > 0 && (
+        <details className="rounded-xl border border-line bg-card">
+          <summary className="min-h-11 px-5 py-3 text-sm font-medium text-muted">
+            Dismissed ({hidden.length})
+          </summary>
+          <ProblemRows problems={hidden} site={!site} />
+        </details>
+      )}
     </div>
   );
 }

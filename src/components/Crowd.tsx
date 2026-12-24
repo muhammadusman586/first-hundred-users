@@ -20,6 +20,8 @@ import { successRule } from "@/lib/policy";
 import type { Seat, Snapshot } from "@/lib/views";
 import { Avatar } from "./Avatar";
 import { Groups } from "./Groups";
+import { activeIssue } from "@/lib/review";
+import { useReviews } from "./ProblemReview";
 import { Issues } from "./Issues";
 import { Journey } from "./Journey";
 import { LimitPair, pairTitle } from "./LimitPair";
@@ -76,7 +78,9 @@ export function Crowd({ first }: { first: Snapshot }) {
       n: seats.filter((s) => s.status === "left" && s.last_page === page).length,
     }))
     .sort((a, b) => b.n - a.n)[0];
-  const leavers = issues.filter((i) => i.stopped > 0).length;
+  const reviews = useReviews(run.id, issues);
+  const activeProblems = reviews.issues.filter(activeIssue);
+  const leavers = activeProblems.filter((i) => i.stopped > 0).length;
   const been = seats.filter((s) => s.steps > 0).length;
 
   const active = run.status === "visiting" && inside + waiting > 0;
@@ -305,7 +309,7 @@ export function Crowd({ first }: { first: Snapshot }) {
               icon={TriangleAlert}
               tone="orange"
               label="Problems"
-              value={issues.length || run.status === "done" ? issues.length : "–"}
+              value={issues.length || run.status === "done" ? activeProblems.length : "–"}
               note={
                 leavers
                   ? `${leavers} were the last snag before leaving`
@@ -355,7 +359,9 @@ export function Crowd({ first }: { first: Snapshot }) {
             </div>
           </Card>
         )}
-        {!live && issues.length > 0 && <Issues issues={issues} seats={seats} run={run} />}
+        {!live && issues.length > 0 && (
+          <Issues reviews={reviews} issues={activeProblems} seats={seats} run={run} />
+        )}
         {run.status === "done" && !issues.length && !single && (
           <Empty
             icon={CircleCheck}

@@ -1,3 +1,4 @@
+import { labels } from "@/lib/review";
 import { ArrowRight, CircleCheck, Footprints, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { guestsOf, share, type Problem, type Trip } from "@/lib/overview";
@@ -155,12 +156,22 @@ export function Struggles({ trips }: { trips: Trip[] }) {
   );
 }
 
-export function ProblemRows({ problems, site }: { problems: Problem[]; site?: boolean }) {
+export function ProblemRows({
+  problems,
+  site,
+  allDismissed,
+}: {
+  problems: Problem[];
+  site?: boolean;
+  allDismissed?: boolean;
+}) {
   if (!problems.length)
     return (
       <p className="flex items-center gap-2.5 px-5 py-8 text-sm text-muted">
         <CircleCheck size={16} strokeWidth={1.75} className="text-tone-green" />
-        No problems in the latest finished visit
+        {allDismissed
+          ? "All reported problems have been dismissed."
+          : "No problems in the latest finished visit"}
       </p>
     );
   return (
@@ -168,7 +179,11 @@ export function ProblemRows({ problems, site }: { problems: Problem[]; site?: bo
       {problems.map((p) => (
         <li key={p.id}>
           <Link
-            href={`/run/${p.run_id}?issue=${p.rank}`}
+            href={
+              p.review === "dismissed"
+                ? `/run/${p.run_id}?dismissed=${p.rank}#dismissed`
+                : `/run/${p.run_id}?issue=${p.rank}`
+            }
             className="group flex items-start gap-3.5 px-5 py-4 transition-colors hover:bg-tint"
           >
             <TriangleAlert
@@ -179,6 +194,7 @@ export function ProblemRows({ problems, site }: { problems: Problem[]; site?: bo
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{p.title}</span>
               <span className="mt-0.5 block truncate text-sm text-muted">
+                {p.review && `${labels[p.review]} · `}
                 {site && `${p.site} · `}
                 {pageName(p.page)}
               </span>
