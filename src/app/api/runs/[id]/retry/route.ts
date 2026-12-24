@@ -35,9 +35,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return problem("Choose an affected visitor with this limit.", 409);
   if (!(await keyStatus(owner)))
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
-  const denied = await requireProof(owner, readUrl(data.run.url));
+  const url = readUrl(data.run.url);
+  const denied = await requireProof(owner, url);
   if (denied) return denied;
-  return startVisit(owner, Math.min(data.run.budget, visitBudget(1)), async (client) => {
+  const budget = Math.min(data.run.budget, visitBudget(1));
+  return startVisit(owner, url, { crowd: 1, budget }, async (client) => {
     const {
       rows: [next],
     } = await client.query<{ id: string }>(

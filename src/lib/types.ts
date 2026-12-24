@@ -1,3 +1,4 @@
+import type { Review } from "./review";
 export type Persona = {
   name: string;
   age: number;
@@ -16,6 +17,7 @@ export type VisitStatus = "waiting" | "visiting" | "reached" | "left" | "failed"
 export type Box = { x: number; y: number; w: number; h: number; vw: number; vh: number };
 
 export type Run = {
+  release_check_id?: string | null;
   source_visit?: string | null;
   source_issue?: string | null;
   changed_limit?: import("./limits").Change | null;
@@ -67,6 +69,8 @@ export type Evidence = { visit: string; n: number } & Partial<
   Pick<Step, "snag" | "thought" | "box">
 >;
 export type Issue = {
+  review?: Review | null;
+  reviewed_at?: string | null;
   id: string;
   rank: number;
   suggested_rank?: number | null;

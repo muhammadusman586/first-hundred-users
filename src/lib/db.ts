@@ -30,3 +30,22 @@ export async function rows<T>(text: string, values: unknown[] = []): Promise<T[]
 }
 
 export const tell = (runId: string) => db().query("select pg_notify('runs', $1)", [runId]);
+
+export async function withAdvisoryLock<T>(
+  key: string,
+  work: (client: pg.PoolClient) => Promise<T>,
+) {
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtextextended($1,0))", [key]);
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}

@@ -10,7 +10,7 @@ export async function closeAccount(owner: string) {
       "delete from runs where owner_id = $1 returning id",
       [owner],
     );
-    for (const table of ["api_keys", "visit_limits", "deleted_visit_usage"])
+    for (const table of ["api_keys", "visit_limits", "deleted_visit_usage", "release_checks"])
       await client.query(`delete from ${table} where owner_id = $1`, [owner]);
     await client.query(
       `insert into closed_accounts (owner_id, runs) values ($1, $2)

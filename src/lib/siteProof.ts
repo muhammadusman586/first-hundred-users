@@ -1,7 +1,7 @@
 import { createHmac, hkdfSync } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { isIP } from "node:net";
-import { practiceSite } from "./guard";
+import { openPort, practiceSite } from "./guard";
 import { pinnedAddress, pinnedRequest, redirectProblem } from "./siteProbe";
 import { secret } from "./vault";
 import { problem } from "./http";
@@ -71,11 +71,16 @@ async function checkFile(url: URL, address: string, code: string): Promise<FileR
 export async function requireProof(owner: string, url: URL, mode: "visit" | "check" = "visit") {
   if (practiceSite(url)) return;
   const address = await pinnedAddress(url);
-  if (!address)
+  if (!address) {
+    const site = new URL(url);
+    site.port = "";
     return problem(
-      "Visitors can't reach that address. It has to be a website on the public internet.",
+      !openPort(url) && (await pinnedAddress(site))
+        ? `Visitors can only use the normal web ports, 80 and 443. This address uses port ${url.port}.`
+        : "Visitors can't reach that address. It has to be a website on the public internet.",
       400,
     );
+  }
   if (mode === "visit") {
     const redirected = await redirectProblem(url, address);
     if (redirected) return redirected;

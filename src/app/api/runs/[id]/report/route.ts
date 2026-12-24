@@ -12,7 +12,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const data = isId(id) ? await snapshot(owner, id) : undefined;
   const issue = data?.issues.find((i) => i.id === url.searchParams.get("issue"));
   const point = issue?.evidence.find((e) => e.visit === url.searchParams.get("visit"));
-  if (!data || !issue || !point) return problem("Problem not found.", 404);
+  if (!data || !issue || issue.review === "dismissed" || !point)
+    return problem("Problem not found.", 404);
   const record = await replay(owner, id, point.visit);
   const steps = record?.steps.filter((s) => s.n <= point.n);
   if (!record || !steps?.length || steps.at(-1)?.n !== point.n)

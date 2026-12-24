@@ -25,7 +25,7 @@ export function Tabs<T extends string>({
           type="button"
           aria-pressed={t.id === value}
           onClick={() => onChange(t.id)}
-          className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm text-muted transition-[color,background-color,scale] duration-150 ease-out hover:text-ink active:scale-[0.97] focus-visible:-outline-offset-2 aria-pressed:bg-tint-strong aria-pressed:font-medium aria-pressed:text-ink max-sm:min-h-10 pointer-coarse:min-h-11"
+          className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm text-muted transition-[color,background-color,scale] duration-150 ease-out hover:text-ink active:scale-[0.97] focus-visible:-outline-offset-2 aria-pressed:bg-tint-strong aria-pressed:font-medium aria-pressed:text-ink max-sm:min-h-11"
         >
           {t.label}
           {t.count !== undefined && (

@@ -173,6 +173,7 @@ test.skipIf(!up)(
     await page.getByRole("button", { name: "Send everyone home" }).click();
     await page.getByRole("button", { name: "Delete" }).waitFor({ timeout: 30000 });
     await page.getByRole("button", { name: "Delete" }).click();
+    await sleep(700);
     await page.getByRole("button", { name: "Delete for good" }).click();
     await page.waitForURL(`${app}/app/visits`, { timeout: 15000 });
     expect((await fetch(`${app}/api/runs/${id}`)).status).toBe(404);
@@ -321,6 +322,120 @@ test.skipIf(!up)(
   200000,
 );
 
+async function saveAndRemoveCheck(page: Page) {
+  await page.getByRole("button", { name: "Save as release check" }).press("Enter");
+  await page.getByRole("link", { name: "Saved in release checks" }).click();
+  const panel = page.getByRole("region", { name: "Release checks" });
+  await panel.getByText("Add a box and open the basket.").waitFor();
+  const run = panel.getByRole("button", { name: "Run again" });
+  expect((await run.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.route(
+    "**/again?source=check",
+    (r) => r.fulfill({ status: 429, json: { error: "Only one visit at a time." } }),
+    { times: 1 },
+  );
+  await run.press("Enter");
+  await panel.getByText("Only one visit at a time.").waitFor();
+  await page.route(
+    "**/again?source=check",
+    (r) =>
+      r.fulfill({
+        status: 428,
+        json: {
+          proof: {
+            origin: shop,
+            record: null,
+            code: "test",
+            file: shop + "/.well-known/first-hundred-users.txt",
+          },
+        },
+      }),
+    { times: 1 },
+  );
+  await run.press("Enter");
+  await panel.getByRole("button", { name: "Check website" }).waitFor();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  const remove = panel.getByRole("button", { name: "Remove", exact: true });
+  await remove.press("Enter");
+  await panel.getByRole("button", { name: "Cancel" }).press("Escape");
+  await page.waitForFunction(() => document.activeElement?.textContent === "Remove");
+  await remove.press("Enter");
+  const confirm = panel.getByRole("button", { name: "Remove check" });
+  await confirm.waitFor();
+  await sleep(700);
+  await confirm.press("Enter");
+  await panel.getByText(/Save a finished visit/).waitFor();
+  expect(await panel.evaluate((element) => document.activeElement === element)).toBe(true);
+}
+
+async function reviewProblem(page: Page, id: string) {
+  const choices = page.getByRole("group", { name: "Your review" });
+  const confirm = choices.getByRole("button", { name: "Confirmed", exact: true });
+  const cannot = choices.getByRole("button", { name: "Couldn't reproduce" });
+  const mark = async (name: string) => {
+    const response = page.waitForResponse((r) => r.url().endsWith("/review"));
+    await choices.getByRole("button", { name, exact: true }).press("Enter");
+    expect((await response).status()).toBe(204);
+    await page
+      .locator('[aria-label="Your review"] [aria-disabled=true]')
+      .first()
+      .waitFor({ state: "detached" });
+  };
+  await choices.waitFor();
+  const boxes = await choices.getByRole("button").evaluateAll((items) =>
+    items.map((item) => {
+      const { top, width, height } = item.getBoundingClientRect();
+      return [top, width, height];
+    }),
+  );
+  expect(boxes).toHaveLength(3);
+  for (const [top, width, height] of boxes) {
+    expect(top).toBe(boxes[0][0]);
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
+  await mark("Confirmed");
+  await page.reload();
+  await confirm.waitFor();
+  expect(await confirm.getAttribute("aria-pressed")).toBe("true");
+  await page.route("**/review", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await cannot.press("Enter");
+  await page.getByText(/Couldn’t save your review/).waitFor();
+  expect(await confirm.getAttribute("aria-pressed")).toBe("true");
+  await mark("Confirmed");
+  expect(await confirm.getAttribute("aria-pressed")).toBe("false");
+  await mark("Couldn't reproduce");
+  expect(await cannot.getAttribute("aria-pressed")).toBe("true");
+  await mark("Dismissed");
+  await page.getByText("All reported problems have been dismissed.").waitFor();
+  expect(await page.getByText("Copy as bug report").count()).toBe(0);
+  await page.locator("#dismissed > summary:focus").waitFor();
+  expect(await page.locator("#dismissed").getAttribute("open")).toBeNull();
+  expect(
+    await page
+      .locator("dt")
+      .filter({ hasText: /^Problems$/ })
+      .locator("xpath=..")
+      .locator("dd span")
+      .first()
+      .textContent(),
+  ).toBe("0");
+  await page.goto(app + "/app/problems");
+  await page.getByText("All reported problems have been dismissed.").first().waitFor();
+  await page.getByText("Dismissed (1)").press("Enter");
+  await page.getByRole("link", { name: /Add is out of keyboard reach/ }).click();
+  const restore = page.getByRole("button", { name: /Restore Add/ });
+  await restore.waitFor();
+  const response = page.waitForResponse((r) => r.url().endsWith("/review"));
+  await restore.press("Enter");
+  expect((await response).status()).toBe(204);
+  await page.locator("#problems button[aria-expanded]:focus").waitFor();
+  await page.goto(app + "/run/" + id + "?issue=1");
+  await confirm.waitFor();
+  expect(await confirm.getAttribute("aria-pressed")).toBe("false");
+  await mark("Confirmed");
+}
+
 test.skipIf(!up)(
   "copy a snag and retry the affected visitor with a mouse",
   async () => {
@@ -352,10 +467,13 @@ test.skipIf(!up)(
       await page.getByRole("link", { name: "Open visit" }).press("Enter");
       await page.waitForURL(`${app}/run/${id}#visit-again`);
       await page.getByRole("button", { name: "Visit again" }).waitFor();
+      await saveAndRemoveCheck(page);
       await page.goto(`${app}/run/${id}?issue=1`);
+      await reviewProblem(page, id);
       await page.getByRole("button", { name: "Copy as bug report" }).click();
       await page.getByText("Report copied").waitFor();
       const report = await page.evaluate(() => navigator.clipboard.readText());
+      expect(report).toContain("Confirmed by a person");
       expect(report).toContain("keyboard only");
       expect(report).toContain("Use a native button for Add.");
       expect(report).toContain(`/run/${id}/visitor/${initial.seats[3].id}?step=1`);

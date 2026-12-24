@@ -1,3 +1,4 @@
+import { getCheck, repeatCheck } from "@/lib/releaseChecks";
 import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { requireProof } from "@/lib/siteProof";
@@ -11,9 +12,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!owner) return unauthorized();
   if (fromOutside(request)) return problem("Open the app itself to do this.", 403);
   const { id } = await params;
-  const original = isId(id) && (await getRun(owner, id));
+  const saved = new URL(request.url).searchParams.get("source") === "check";
+  const original = isId(id) && (await (saved ? getCheck(owner, id) : getRun(owner, id)));
   if (!original) return problem("Visit not found.", 404);
-  if (original.status !== "done") return problem("Choose a completed visit.", 409);
+  if ("status" in original && original.status !== "done")
+    return problem("Choose a completed visit.", 409);
   let url: URL;
   try {
     url = readUrl(original.url);
@@ -24,5 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
   const denied = await requireProof(owner, url);
   if (denied) return denied;
-  return startVisit(owner, original.budget, (client) => repeatRun(owner, id, client));
+  return startVisit(owner, url, original, (client) =>
+    saved ? repeatCheck(owner, id, client) : repeatRun(owner, id, client),
+  );
 }

@@ -1,3 +1,5 @@
+import { crowdLimit } from "@/lib/visitLimits";
+import { firstCrowd } from "@/lib/policy";
 import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -13,5 +15,6 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const first = isId(id) && (await snapshot(owner, id));
   if (!first) notFound();
-  return <Crowd first={JSON.parse(JSON.stringify(first))} />;
+  const limited = first.run.crowd > firstCrowd && (await crowdLimit(owner)) !== undefined;
+  return <Crowd limited={limited} first={JSON.parse(JSON.stringify(first))} />;
 }

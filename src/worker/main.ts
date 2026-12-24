@@ -2,7 +2,7 @@ import "./sandbox";
 import { remoteDatabase } from "../lib/hosted";
 import { finishClosing } from "./closed";
 import { claim, wrapUp } from "./crowd";
-import { expireShots } from "./expire";
+import { expireShots, expireSiteVisits } from "./expire";
 import { closeRooms, host } from "./host";
 import { checkIn, doorbell, quietMs, unfinished } from "./idle";
 
@@ -42,6 +42,7 @@ while (open) {
     if (Date.now() - tidied > 3_500_000) {
       tidied = Date.now();
       await expireShots().catch((error) => console.error(error));
+      await expireSiteVisits().catch((error) => console.error(error));
       await finishClosing().catch((error) => console.error(error));
     }
     try {

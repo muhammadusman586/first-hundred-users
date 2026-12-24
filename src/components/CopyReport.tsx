@@ -3,7 +3,17 @@ import { Copy } from "lucide-react";
 import { useState } from "react";
 import { button } from "./ui";
 
-export function CopyReport({ run, issue, visit }: { run: string; issue: string; visit: string }) {
+export function CopyReport({
+  run,
+  issue,
+  visit,
+  disabled,
+}: {
+  disabled?: boolean;
+  run: string;
+  issue: string;
+  visit: string;
+}) {
   const [state, setState] = useState("Copy as bug report");
   const [manual, setManual] = useState("");
   async function copy() {
@@ -33,7 +43,7 @@ export function CopyReport({ run, issue, visit }: { run: string; issue: string; 
     <div className={manual ? "basis-full" : ""}>
       <button
         className={button.quiet}
-        disabled={state === "Copying…"}
+        disabled={disabled || state === "Copying…"}
         onClick={copy}
         aria-live="polite"
       >

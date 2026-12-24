@@ -1,3 +1,4 @@
+import * as checks from "@/app/api/release-checks/[id]/route";
 import { POST as verifySite } from "@/app/api/site-proof/route";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,6 +11,7 @@ import * as run from "@/app/api/runs/[id]/route";
 import { POST as again } from "@/app/api/runs/[id]/again/route";
 import { GET as live } from "@/app/api/runs/[id]/live/route";
 import { GET as report } from "@/app/api/runs/[id]/report/route";
+import { PUT as review } from "@/app/api/runs/[id]/review/route";
 import { POST as retry } from "@/app/api/runs/[id]/retry/route";
 import { POST as stop } from "@/app/api/runs/[id]/stop/route";
 import { GET as shot } from "@/app/api/shots/[visit]/[n]/route";
@@ -87,6 +89,8 @@ test("every API route refuses signed-out and unlisted people by itself", async (
     params: Promise.resolve({ id: crypto.randomUUID(), visit: crypto.randomUUID(), n: "1" }),
   };
   const routes = [
+    checks.POST,
+    checks.DELETE,
     verifySite,
     key.PUT,
     key.DELETE,
@@ -97,6 +101,7 @@ test("every API route refuses signed-out and unlisted people by itself", async (
     live,
     report,
     retry,
+    review,
     stop,
     shot,
   ] as ((request: Request, context: unknown) => Promise<Response>)[];

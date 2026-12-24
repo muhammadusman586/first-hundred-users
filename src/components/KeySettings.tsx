@@ -1,8 +1,8 @@
 "use client";
-import { ArrowUpRight, KeyRound } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { button, Card } from "./ui";
+import { useEffect, useRef, useState } from "react";
+import { button, Setting } from "./ui";
 
 type Saved = { last4: string; checked_at: string };
 const date = new Intl.DateTimeFormat("en-GB", {
@@ -25,11 +25,32 @@ export function KeySettings({
   const [mode, setMode] = useState<"view" | "edit" | "remove">(initial ? "view" : "edit");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const replaceButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<"edit" | "remove" | null>(null);
 
-  function show(next: typeof mode) {
+  function show(next: typeof mode, from: "edit" | "remove" | null = null) {
+    opener.current = from;
     setMode(next);
     setError("");
   }
+
+  useEffect(() => {
+    if (!opener.current) return;
+    if (mode === "remove") cancelButton.current?.focus();
+    else if (mode === "edit") keyField.current?.focus();
+    else (opener.current === "remove" ? removeButton : replaceButton).current?.focus();
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode === "view" || !saved || busy) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") show("view", mode);
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [mode, saved, busy]);
 
   async function update(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,7 +75,7 @@ export function KeySettings({
         return;
       }
       setSaved(removing ? null : await response.json());
-      show(removing ? "edit" : "view");
+      show(removing ? "edit" : "view", "edit");
       if (returnToVisit && !removing) window.location.replace("/app/new?resume=1");
       else router.refresh();
     } catch {
@@ -66,24 +87,24 @@ export function KeySettings({
   }
 
   return (
-    <Card className="min-w-0 p-5 sm:p-6">
-      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-        <KeyRound size={18} className="text-brand" />
-        OpenAI API key
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-ink-2">
-        We encrypt your key before saving it. OpenAI bills your account, usually about 2 to 4 US
-        cents per visitor.
-      </p>
-      <a
-        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline"
-        href="https://platform.openai.com/api-keys"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Manage keys at OpenAI <ArrowUpRight size={15} />
-      </a>
-      <div className="mt-2 border-t border-line pt-5" aria-live="polite">
+    <Setting
+      title="OpenAI API key"
+      note={
+        <>
+          We encrypt your key before saving it. OpenAI bills your account, usually about 2 to 4 US
+          cents per visitor.
+          <a
+            className="flex min-h-11 items-center gap-1 font-medium text-ink-2 hover:text-ink"
+            href="https://platform.openai.com/api-keys"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Manage keys at OpenAI <ArrowUpRight size={15} />
+          </a>
+        </>
+      }
+    >
+      <div aria-live="polite">
         {saved && (
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-medium">
@@ -96,10 +117,18 @@ export function KeySettings({
         )}
         {mode === "view" ? (
           <div className="flex flex-wrap gap-2">
-            <button className={button.quiet + " min-h-11"} onClick={() => show("edit")}>
+            <button
+              ref={replaceButton}
+              className={button.quiet + " min-h-11"}
+              onClick={() => show("edit", "edit")}
+            >
               Replace
             </button>
-            <button className={button.quiet + " min-h-11"} onClick={() => show("remove")}>
+            <button
+              ref={removeButton}
+              className={button.quiet + " min-h-11"}
+              onClick={() => show("remove", "remove")}
+            >
               Remove
             </button>
           </div>
@@ -137,9 +166,10 @@ export function KeySettings({
               {saved && (
                 <button
                   type="button"
+                  ref={cancelButton}
                   disabled={busy}
                   className={button.quiet + " min-h-11"}
-                  onClick={() => show("view")}
+                  onClick={() => show("view", mode)}
                 >
                   Cancel
                 </button>
@@ -164,6 +194,6 @@ export function KeySettings({
           Back to your visit
         </a>
       )}
-    </Card>
+    </Setting>
   );
 }

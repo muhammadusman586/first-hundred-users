@@ -37,7 +37,7 @@ export function Journey({
     ["bg-brand", "Here now", inside.filter((s) => s.status === "visiting").length],
     ["bg-bad", "Gave up here", inside.filter((s) => s.status === "left").length],
     [
-      "bg-ok",
+      "bg-ok-fill",
       "Cut short here",
       inside.filter((s) => s.status === "failed" || s.status === "stopped").length,
     ],

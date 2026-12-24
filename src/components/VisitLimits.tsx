@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { dailyStarts, maxDailyCents } from "@/lib/policy";
-import { button, Card } from "./ui";
+import { dailyStarts, maxDailyCents, siteStarts } from "@/lib/policy";
+import { button, Setting } from "./ui";
 
 export function VisitLimits({ initial }: { initial: number }) {
   const [busy, setBusy] = useState(false);
@@ -27,13 +27,11 @@ export function VisitLimits({ initial }: { initial: number }) {
     }
   }
   return (
-    <Card className="min-w-0 p-5 sm:p-6">
-      <h2 className="text-lg font-semibold tracking-tight">Visit limits</h2>
-      <p className="mt-2 text-sm leading-6 text-ink-2">
-        Start up to {dailyStarts} visits in any 24 hours, one at a time. Each repeat or retry counts
-        as a new visit.
-      </p>
-      <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={save}>
+    <Setting
+      title="Visit limits"
+      note={`Start up to ${dailyStarts} visits in any 24 hours, one at a time. Each repeat or retry counts as a new visit. One website can get up to ${siteStarts} visits in 24 hours from everyone together.`}
+    >
+      <form className="flex flex-wrap items-end gap-3" onSubmit={save}>
         <label className="grid min-w-0 flex-1 basis-52 gap-2 text-sm font-medium">
           24-hour spending limit (USD)
           <input
@@ -62,6 +60,6 @@ export function VisitLimits({ initial }: { initial: number }) {
         budget at the start and count only the recorded cost once it ends. Requests already sent can
         put you slightly over the limit.
       </p>
-    </Card>
+    </Setting>
   );
 }

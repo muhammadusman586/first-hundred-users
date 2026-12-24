@@ -38,11 +38,13 @@ export function isPrivate(address: string): boolean {
 
 export const practiceSite = (url: URL) =>
   !hosted() && (process.env.PRACTICE_HOSTS ?? "").split(",").includes(url.host);
+export const openPort = (url: URL) => practiceSite(url) || ["", "80", "443"].includes(url.port);
 const seen = new Map<string, { address?: string; until: number }>();
 
 export async function publicAddress(url: URL): Promise<string | undefined> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (practiceSite(url)) return host;
+  if (!openPort(url)) return;
   const known = seen.get(host);
   if (known && known.until > Date.now()) return known.address;
   let address: string | undefined;

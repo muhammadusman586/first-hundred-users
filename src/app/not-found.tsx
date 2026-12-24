@@ -15,7 +15,6 @@ export default function NotFound() {
         <div className="w-full max-w-lg">
           <Empty
             icon={SearchX}
-            tone="orange"
             title="This page does not exist"
             note="The address may be wrong, or the page has moved."
           >

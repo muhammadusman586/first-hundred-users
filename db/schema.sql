@@ -60,6 +60,8 @@ create table if not exists issues (
 alter table runs add column if not exists previous_id uuid references runs(id) on delete set null;
 create index if not exists runs_previous on runs (previous_id);
 alter table issues add column if not exists suggested_rank int;
+alter table issues add column if not exists review text check (review in ('confirmed', 'unreproduced', 'dismissed'));
+alter table issues add column if not exists reviewed_at timestamptz;
 alter table runs add column if not exists shots_expire boolean not null default false;
 alter table runs add column if not exists shots_deleted_at timestamptz;
 alter table runs add column if not exists source_visit uuid references visits(id) on delete set null;
@@ -103,6 +105,7 @@ create table if not exists deleted_visit_usage (
   created_at timestamptz not null,
   cost numeric not null
 );
+alter table deleted_visit_usage add column if not exists finished boolean not null default false;
 create index if not exists deleted_usage_owner_created on deleted_visit_usage (owner_id, created_at desc);
 
 create table if not exists closed_accounts (
@@ -110,3 +113,24 @@ create table if not exists closed_accounts (
   runs uuid[] not null default '{}',
   closed_at timestamptz not null default now()
 );
+
+create table if not exists site_visits (
+  site text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_visits_recent on site_visits (site, created_at desc);
+
+create table if not exists release_checks (
+  id uuid primary key default gen_random_uuid(),
+  owner_id text not null,
+  url text not null,
+  goal text not null,
+  crowd int not null,
+  may_submit boolean not null,
+  budget numeric not null,
+  personas jsonb not null check (jsonb_array_length(personas) = crowd),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists release_checks_unique on release_checks (owner_id, md5(url), goal);
+alter table runs add column if not exists release_check_id uuid references release_checks(id) on delete set null;
+create index if not exists runs_release_recent on runs (release_check_id, created_at desc) where release_check_id is not null;

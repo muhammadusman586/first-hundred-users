@@ -44,7 +44,8 @@ export async function POST(request: Request) {
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
   const denied = await requireProof(owner, url);
   if (denied) return denied;
-  return startVisit(owner, visitBudget(input.data.crowd), (client) =>
+  const { crowd } = input.data;
+  return startVisit(owner, url, { crowd, budget: visitBudget(crowd) }, (client) =>
     startRun(owner, { ...input.data, url: url.href }, client),
   );
 }

@@ -2,12 +2,13 @@ import { requireAccount } from "@/lib/account";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoVisits, SiteFilter, Title, VisitTable } from "@/components/dash/Results";
-import { button, Card } from "@/components/ui";
-import { only, sites, trips } from "@/lib/overview";
+import { button, Card, Facts } from "@/components/ui";
+import { only, share, sites, trips } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Visits" };
 const size = 12;
+const count = (n: number) => `${n} ${n === 1 ? "website" : "websites"}`;
 
 export default async function Visits({
   searchParams,
@@ -19,12 +20,41 @@ export default async function Visits({
   const all = only(everything, site);
   const last = Math.max(1, Math.ceil(all.length / size));
   const now = Math.min(last, Math.max(1, Math.trunc(Number(page)) || 1));
+  const crowds = all.filter((t) => !t.single && t.reached + t.gaveUp > 0);
+  const reached = crowds.reduce((n, t) => n + t.reached, 0);
+  const finished = crowds.reduce((n, t) => n + t.reached + t.gaveUp, 0);
+  const best = crowds.toSorted(
+    (a, b) => b.reached / (b.reached + b.gaveUp) - a.reached / (a.reached + a.gaveUp),
+  )[0];
+  const cost = all.reduce((n, t) => n + t.cost, 0);
   const to = (n: number) =>
     `/app/visits?${new URLSearchParams({ ...(site ? { site } : {}), page: String(n) })}`;
   return (
     <div className="stagger grid gap-5">
       <Title note="Every time you sent visitors to a website.">Visits</Title>
       <SiteFilter sites={sites(everything)} site={site} base="/app/visits" />
+      {all.length > 0 && (
+        <Facts
+          facts={[
+            { label: "Visits", value: all.length, note: `to ${count(sites(all).length)}` },
+            {
+              label: "Got there",
+              value: finished ? `${share(reached, finished)}%` : "–",
+              note: `${reached} of ${finished} visitors`,
+            },
+            {
+              label: "Best visit",
+              value: best ? `${share(best.reached, best.reached + best.gaveUp)}%` : "–",
+              note: best?.site,
+            },
+            {
+              label: "AI cost",
+              value: `$${cost.toFixed(2)}`,
+              note: `$${(cost / all.length).toFixed(2)} a visit`,
+            },
+          ]}
+        />
+      )}
       {all.length ? (
         <Card className="overflow-hidden">
           <VisitTable trips={all.slice((now - 1) * size, now * size)} />
