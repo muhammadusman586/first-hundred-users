@@ -1,3 +1,4 @@
+import { hosted } from "./hosted";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 
@@ -17,7 +18,10 @@ for (const [net, bits] of [
 ] as const)
   closed.addSubnet(net, bits);
 for (const [net, bits] of [
-  ["::", 128],
+  ["::", 96],
+  ["2002::", 16],
+  ["fec0::", 10],
+  ["64:ff9b:1::", 48],
   ["::1", 128],
   ["fc00::", 7],
   ["fe80::", 10],
@@ -32,12 +36,13 @@ export function isPrivate(address: string): boolean {
   return closed.check(address, isIP(address) === 6 ? "ipv6" : "ipv4");
 }
 
-const practice = () => (process.env.PRACTICE_HOSTS ?? "").split(",").filter(Boolean);
+export const practiceSite = (url: URL) =>
+  !hosted() && (process.env.PRACTICE_HOSTS ?? "").split(",").includes(url.host);
 const seen = new Map<string, { address?: string; until: number }>();
 
 export async function publicAddress(url: URL): Promise<string | undefined> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (practice().includes(url.host)) return host;
+  if (practiceSite(url)) return host;
   const known = seen.get(host);
   if (known && known.until > Date.now()) return known.address;
   let address: string | undefined;
@@ -54,12 +59,8 @@ export async function publicAddress(url: URL): Promise<string | undefined> {
 
 export const isPublic = async (url: URL) => (await publicAddress(url)) !== undefined;
 
-const bare = (host: string) => host.replace(/^www\./, "");
-
 export function sameSite(home: URL, other: URL) {
-  if (isIP(home.hostname)) return home.host === other.host;
-  const base = bare(home.hostname);
-  return bare(other.hostname) === base || other.hostname.endsWith(`.${base}`);
+  return home.origin === other.origin;
 }
 
 export function readUrl(text: string) {

@@ -1,7 +1,8 @@
 import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
-import { isPublic, readUrl } from "@/lib/guard";
+import { requireProof } from "@/lib/siteProof";
+import { readUrl } from "@/lib/guard";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { options, without } from "@/lib/limits";
 import { visitBudget } from "@/lib/policy";
@@ -32,10 +33,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     !options(seat.persona).includes(change)
   )
     return problem("Choose an affected visitor with this limit.", 409);
-  if (!(await isPublic(readUrl(data.run.url))))
-    return problem("Visitors cannot reach this site.", 400);
   if (!(await keyStatus(owner)))
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
+  const denied = await requireProof(owner, readUrl(data.run.url));
+  if (denied) return denied;
   return startVisit(owner, Math.min(data.run.budget, visitBudget(1)), async (client) => {
     const {
       rows: [next],
