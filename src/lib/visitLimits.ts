@@ -51,6 +51,82 @@ async function siteReset(client: PoolClient, site: string) {
   return rows[0]?.expires;
 }
 
+async function rollingUsage(owner: string, budget: number, client: Pick<PoolClient, "query">) {
+  const {
+    rows: [usage],
+  } = await client.query<{
+    starts: number;
+    spent: number;
+    held: number;
+    next_start: Date | null;
+    next_spend: Date | null;
+    closed: boolean;
+    active: boolean;
+    daily_cents: number;
+    count_reset: Date | null;
+    spend_reset: Date | null;
+  }>(
+    `
+      with active as (
+        select greatest(budget-cost,0) as held from runs
+        where owner_id=$1 and status in ('visiting','reading')
+      ), recent as (
+        select created_at, cost from runs
+        where owner_id=$1 and created_at > statement_timestamp() - interval '24 hours'
+        union all
+        select created_at, cost from deleted_visit_usage
+        where owner_id=$1 and created_at > statement_timestamp() - interval '24 hours'
+      ), usage as (
+        select cost, created_at + interval '24 hours' as expires,
+          row_number() over (order by created_at desc) as starts,
+          sum(cost) over (order by created_at desc) as spent
+        from recent
+      ), settings as (
+        select coalesce((select daily_cents from visit_limits where owner_id=$1), $2::integer) as daily_cents
+      )
+      select exists(select 1 from closed_accounts where owner_id=$1) as closed,
+        exists(select 1 from active) as active,
+        (select coalesce(sum(held),0) from active) as held,
+        daily_cents,
+        (select count(*)::int from recent) as starts,
+        (select coalesce(sum(cost),0) from recent) as spent,
+        (select min(expires) from usage) as next_start,
+        (select min(expires) from usage where cost>0) as next_spend,
+        (select max(expires) from usage where starts >= $3) as count_reset,
+        (select max(expires) from usage where (spent + $4::numeric)*100 > daily_cents) as spend_reset
+      from settings`,
+    [owner, maxDailyCents, dailyStarts, budget],
+  );
+
+  return usage;
+}
+
+const monthStart = "date_trunc('month',statement_timestamp(),'UTC')";
+
+export async function settingsUsage(owner: string) {
+  const daily = await rollingUsage(owner, 0, db());
+  const [month] = await rows<{ visits: number; visitors: number; cost: number }>(
+    `
+    select count(*)::int as visits, coalesce(sum(crowd),0)::int as visitors, coalesce(sum(cost),0) as cost
+    from (
+      select crowd,cost from runs where owner_id=$1 and created_at >= ${monthStart}
+      union all
+      select crowd,cost from deleted_visit_usage where owner_id=$1 and created_at >= ${monthStart}
+    ) as monthly`,
+    [owner],
+  );
+  return {
+    starts: daily.starts,
+    startLimit: dailyStarts,
+    spent: daily.spent,
+    held: daily.held,
+    spendingLimit: daily.daily_cents / 100,
+    nextStartAt: daily.count_reset ?? daily.next_start,
+    nextBudgetAt: daily.next_spend,
+    month,
+  };
+}
+
 export async function startVisit(
   owner: string,
   url: URL,
@@ -59,41 +135,11 @@ export async function startVisit(
 ) {
   const response = await withOwnerLock(owner, async (client) => {
     await client.query(
-      "delete from deleted_visit_usage where owner_id=$1 and not finished and created_at <= statement_timestamp() - interval '24 hours'",
+      `delete from deleted_visit_usage where owner_id=$1 and not finished
+        and created_at < ${monthStart} and created_at <= statement_timestamp() - interval '24 hours'`,
       [owner],
     );
-    const {
-      rows: [usage],
-    } = await client.query<{
-      closed: boolean;
-      active: boolean;
-      daily_cents: number;
-      count_reset: Date | null;
-      spend_reset: Date | null;
-    }>(
-      `
-      with recent as (
-        select created_at, cost from runs
-        where owner_id=$1 and created_at > statement_timestamp() - interval '24 hours'
-        union all
-        select created_at, cost from deleted_visit_usage
-        where owner_id=$1 and created_at > statement_timestamp() - interval '24 hours'
-      ), usage as (
-        select created_at + interval '24 hours' as expires,
-          row_number() over (order by created_at desc) as starts,
-          sum(cost) over (order by created_at desc) as spent
-        from recent
-      ), settings as (
-        select coalesce((select daily_cents from visit_limits where owner_id=$1), $2::integer) as daily_cents
-      )
-      select exists(select 1 from closed_accounts where owner_id=$1) as closed,
-        exists(select 1 from runs where owner_id=$1 and status in ('visiting','reading')) as active,
-        daily_cents,
-        (select max(expires) from usage where starts >= $3) as count_reset,
-        (select max(expires) from usage where (spent + $4::numeric)*100 > daily_cents) as spend_reset
-      from settings`,
-      [owner, maxDailyCents, dailyStarts, budget],
-    );
+    const usage = await rollingUsage(owner, budget, client);
     if (usage.closed) return problem("This account has been closed.", 403);
     if (usage.active)
       return problem(

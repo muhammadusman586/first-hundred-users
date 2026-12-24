@@ -47,7 +47,7 @@ If a message is missed, Clerk's sender [tries again for about a day](https://doc
 | Limit | What we expect |
 | --- | --- |
 | Neon: [100 compute hours a month](https://neon.com/docs/introduction/plans), which is 400 hours awake at the smallest size | An idle worker uses about 15. Each visit adds about 0.04. |
-| Neon: 1 GB of storage | About 370 visits of 10 visitors in any 14 days. We measured 1,444 screenshots at 35 MB, about 2.7 MB per visit. They are deleted after 14 days. |
+| Neon: 1 GB of storage | About 370 visits of 10 visitors in any 14 days. We measured 1,444 screenshots at 35 MB, about 2.7 MB per visit. The default retention is 14 days. Owners can shorten it to 1 or 7 days. |
 | Neon: 5 GB of traffic a month | Not measured. Screenshots being saved and viewed are most of it. |
 | Vercel: [1 million requests a month](https://vercel.com/docs/limits) | The idle worker makes about 260,000. |
 | Vercel: 360 GB-hours of function memory a month | About 180 hours of open live pages. |

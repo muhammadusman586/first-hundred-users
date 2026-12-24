@@ -1,3 +1,4 @@
+import { POST as check } from "@/app/api/key/check/route";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -378,4 +379,31 @@ test.each([429, 500])("grouping recovers from %i without replaying visitors", as
   await wrapUp();
   expect(sent.length).toBe(4);
   expect((await snapshot(owner, run.id))?.run.status).toBe("done");
+});
+
+test("rechecks are atomic, owner-only and keep the last successful check on rejection", async () => {
+  const run = () =>
+    check(new Request("http://localhost/api/key/check?owner=user_Different", { method: "POST" }));
+  expect((await run()).status).toBe(400);
+  await saveKey(owner, key);
+  await db().query("update api_keys set checked_at=now()-interval '1 day' where owner_id=$1", [
+    owner,
+  ]);
+  const before = await keyStatus(owner);
+  const count = checks;
+  const responses = await Promise.all([run(), run()]);
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 429]);
+  expect(checks).toBe(count + 1);
+  const success = await keyStatus(owner);
+  expect(success!.checked_at.getTime()).toBeGreaterThan(before!.checked_at.getTime());
+  for (const response of responses) expect(await response.text()).not.toContain(key);
+  await db().query("update api_keys set check_started_at=null where owner_id=$1", [owner]);
+  status = 401;
+  const rejected = await run();
+  expect(rejected.status).toBe(400);
+  const message = await rejected.text();
+  expect(message).toContain("rejected");
+  expect(message).not.toContain(key);
+  expect(await keyStatus(owner)).toEqual(success);
+  expect((await run()).status).toBe(429);
 });

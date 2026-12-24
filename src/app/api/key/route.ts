@@ -1,7 +1,7 @@
 import { account, unauthorized } from "@/lib/account";
 import { fromOutside, problem } from "@/lib/http";
 import { removeKey, saveKey } from "@/lib/keys";
-import { KeyError } from "@/lib/provider";
+import { keyProblem } from "@/lib/keyProblem";
 
 async function change(request: Request) {
   const owner = await account();
@@ -20,18 +20,7 @@ async function change(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    if (error instanceof KeyError)
-      return problem(
-        error.reason === "invalid"
-          ? "OpenAI rejected this key. Check the key or try another one."
-          : error.message,
-        error.reason === "limited"
-          ? 429
-          : error.reason === "unavailable" || error.reason === "vault"
-            ? 503
-            : 400,
-      );
-    return problem("Could not update your key. Try again.", 500);
+    return keyProblem(error);
   }
 }
 export { change as PUT, change as DELETE };
