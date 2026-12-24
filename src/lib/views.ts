@@ -32,7 +32,7 @@ export async function snapshot(owner: string, id: string): Promise<Snapshot | un
   const [run, seats, pages, issues, [worker]] = await Promise.all([
     getRun(owner, id),
     rows<Seat>(
-      `select v.id, v.seat, v.persona, v.status, v.ending, v.last_page, coalesce(s.n, 0) as steps, s.thought,
+      `select v.id, v.seat, v.persona, v.status, v.goal_outcome, v.ending, v.last_page, coalesce(s.n, 0) as steps, s.thought,
       (select shots_deleted_at is not null from runs where id = v.run_id) as shots_gone
       from visits v left join lateral (select n, thought from steps where visit_id = v.id order by n desc limit 1) s on true
       where v.run_id = $1 and v.run_id in (select id from runs where owner_id=$2) order by v.seat`,

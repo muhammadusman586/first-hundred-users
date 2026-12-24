@@ -27,6 +27,7 @@ create table if not exists visits (
   finished_at timestamptz,
   unique (run_id, seat)
 );
+alter table visits add column if not exists goal_outcome text check (goal_outcome in ('completed', 'ready'));
 create index if not exists visits_waiting on visits (status, lease_until);
 create table if not exists steps (
   visit_id uuid not null references visits on delete cascade,
