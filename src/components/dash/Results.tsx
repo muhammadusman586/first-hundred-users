@@ -28,7 +28,6 @@ export const more =
 export const NoVisits = () => (
   <Empty
     icon={Footprints}
-    tone="orange"
     title="No visits yet"
     note="Send your first five visitors. What they did and where they got stuck will show up here."
   >
@@ -307,7 +306,9 @@ export function VisitTable({ trips }: { trips: Trip[] }) {
                   {t.status === "done" ? (
                     <span className="font-mono tabular-nums">{t.issues}</span>
                   ) : (
-                    <span className="text-muted">None yet</span>
+                    <span className="text-muted">
+                      {t.status === "visiting" || t.status === "reading" ? "None yet" : "Not read"}
+                    </span>
                   )}
                 </span>
                 <span className="max-xl:justify-self-end">
