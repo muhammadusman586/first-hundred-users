@@ -22,7 +22,8 @@ const protect = clerkMiddleware(
 );
 
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
-  if (localTestAccount()) return NextResponse.next();
+  if (localTestAccount() || request.nextUrl.pathname === "/api/webhooks")
+    return NextResponse.next();
   const response = await protect(request, event);
   if (
     response &&

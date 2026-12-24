@@ -103,3 +103,9 @@ create table if not exists deleted_visit_usage (
   cost numeric not null
 );
 create index if not exists deleted_usage_owner_created on deleted_visit_usage (owner_id, created_at desc);
+
+create table if not exists closed_accounts (
+  owner_id text primary key,
+  runs uuid[] not null default '{}',
+  closed_at timestamptz not null default now()
+);
