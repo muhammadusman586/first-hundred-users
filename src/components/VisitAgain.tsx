@@ -1,4 +1,5 @@
 "use client";
+import { visitMessage } from "@/lib/visitMessage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -18,7 +19,7 @@ export function VisitAgain({ run }: { run: Run }) {
       const response = await fetch(`/api/runs/${run.id}/again`, { method: "POST" });
       const result = await response.json();
       if (response.ok && result.id) return router.push(`/run/${result.id}`);
-      setError(result.error || "Could not start another visit.");
+      setError(visitMessage(result) || "Could not start another visit.");
     } catch {
       setError("Lost connection. Check recent visits before trying again.");
     }

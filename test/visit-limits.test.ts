@@ -1,3 +1,4 @@
+import { visitMessage } from "@/lib/visitMessage";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST as create } from "@/app/api/runs/route";
 import { POST as again } from "@/app/api/runs/[id]/again/route";
@@ -80,7 +81,10 @@ for (const [name, start] of Object.entries(routes)) {
     expect((await remove(request({}, "DELETE"), context(old))).status).toBe(204);
     const denied = await start();
     expect(denied.status).toBe(429);
-    expect((await denied.json()).error).toMatch(/10 visits.*GMT/);
+    const body = await denied.json();
+    expect(body.error).toContain("10 visits");
+    expect(body.error).not.toContain("GMT");
+    expect(new Date(body.retryAt).toISOString()).toBe(body.retryAt);
     await db().query(
       "update deleted_visit_usage set created_at=now()-interval '24 hours' where owner_id=$1",
       [owner],
@@ -92,7 +96,10 @@ for (const [name, start] of Object.entries(routes)) {
     await db().query("update runs set cost=0.51 where id=$1", [id]);
     const denied = await start();
     expect(denied.status).toBe(429);
-    expect((await denied.json()).error).toMatch(/1.50 spending limit.*GMT/);
+    const body = await denied.json();
+    expect(body.error).toContain("1.50 spending limit");
+    expect(body.error).not.toContain("GMT");
+    expect(new Date(body.retryAt).toISOString()).toBe(body.retryAt);
     await db().query("update runs set cost=0.50 where id=$1", [id]);
     expect((await start()).status).toBe(201);
   });
@@ -127,7 +134,7 @@ test("deleted costs count until enough spending expires, even if a slot opens ea
   expect((await remove(request({}, "DELETE"), context(id))).status).toBe(204);
   const result = await routes.runs();
   expect(result.status).toBe(429);
-  expect((await result.json()).error).toContain(expected.toUTCString());
+  expect((await result.json()).retryAt).toBe(expected.toISOString());
 });
 
 test("another person's active visit does not take this slot", async () => {
@@ -137,4 +144,19 @@ test("another person's active visit does not take this slot", async () => {
   } finally {
     await db().query("delete from runs where id=$1", [other.id]);
   }
+});
+
+test("retry times use local calendar days across midnight and year boundaries", () => {
+  const now = new Date(2026, 11, 31, 22);
+  for (const [date, label] of [
+    [new Date(2026, 11, 31, 23), "today"],
+    [new Date(2027, 0, 1, 1), "tomorrow"],
+  ] as const) {
+    const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(visitMessage({ error: "Too many visits.", retryAt: date.toISOString() }, now)).toBe(
+      `Too many visits. Try again ${label} at ${time}.`,
+    );
+  }
+  for (const retryAt of [undefined, "invalid"])
+    expect(visitMessage({ error: "Too many visits.", retryAt }, now)).toBe("Too many visits.");
 });

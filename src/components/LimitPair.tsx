@@ -1,4 +1,5 @@
 "use client";
+import { visitMessage } from "@/lib/visitMessage";
 import { ArrowLeftRight, CirclePlay } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,7 +34,7 @@ export function TryChange({ run, issue, seat }: { run: Run; issue: string; seat:
       });
       const result = await response.json();
       if (response.ok) return router.push(`/run/${result.id}`);
-      setError(result.error);
+      setError(visitMessage(result));
     } catch {
       setError("Check past visits before trying again. The connection dropped.");
     }
