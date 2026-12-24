@@ -117,7 +117,7 @@ function Track({
         const look = !step
           ? "h-0.5 bg-tint-strong"
           : end
-            ? `h-6 ${status === "reached" ? "bg-good" : status === "left" ? "bg-bad" : "bg-ok"}`
+            ? `h-6 ${status === "reached" ? "bg-good" : status === "left" ? "bg-bad" : "bg-ok-fill"}`
             : step.snag
               ? "h-4 bg-bad opacity-60"
               : "h-4 bg-ink-2 opacity-35";
