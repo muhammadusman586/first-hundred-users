@@ -13,6 +13,7 @@ type OwnedRun = Run & { owner_id: string; grouping_attempts: number };
 
 const attempts = 3;
 const LEASE = "90 seconds";
+const abandoned = "status = 'reading' and (lease_until is null or lease_until < now())";
 
 export type Job = Visit & { run: OwnedRun };
 
@@ -152,22 +153,39 @@ export async function wrapUp() {
   await db().query(
     "update visits v set status = 'stopped', lease_until = null from runs r where r.id = v.run_id and r.owner_id is not null and v.status in ('waiting','visiting') and (r.status <> 'visiting' or r.cost >= r.budget)",
   );
+  const cutOff = await rows<{ id: string }>(
+    `update runs set status = 'failed', problem = $1, finished_at = now(), lease_until = null
+      where owner_id is not null and ${abandoned} and grouping_attempts >= ${attempts} returning id`,
+    ["Summing up this visit was cut off three times. The visitor replays are saved."],
+  );
+  for (const { id } of cutOff) await tell(id);
   const [run] = await rows<OwnedRun>(`
-    update runs set status = 'reading', grouping_attempts = grouping_attempts + 1, lease_until = now() + interval '3 minutes' where id = (
-      select r.id from runs r where r.owner_id is not null and (r.status = 'visiting' or (r.status = 'reading' and r.lease_until < now()))
+    update runs set status = 'reading', grouping_attempts = grouping_attempts + 1, lease_until = now() + interval '${LEASE}' where id = (
+      select r.id from runs r where r.owner_id is not null and (r.status = 'visiting' or (${abandoned}))
         and not exists (select 1 from visits v where v.run_id = r.id and v.status in ('waiting', 'visiting'))
       limit 1 for update skip locked
     ) returning *`);
   if (!run) return;
   await tell(run.id);
+  const mine = [run.id, run.grouping_attempts];
+  const owned = "id = $1 and grouping_attempts = $2 and status = 'reading'";
+  const active = async () => (await rows(`select 1 from runs where ${owned}`, mine)).length > 0;
+  const end = async (status: string, problem: string | null, reason: string | null = null) => {
+    await db().query(
+      `update runs set status = $3, problem = $4, stop_reason = $5, finished_at = now(), lease_until = null where ${owned}`,
+      [...mine, status, problem, reason],
+    );
+    await tell(run.id);
+  };
   const heartbeat = setInterval(() => {
     db()
-      .query(
-        "update runs set lease_until = now() + interval '3 minutes' where id = $1 and status = 'reading' and grouping_attempts = $2 and lease_until > now()",
-        [run.id, run.grouping_attempts],
-      )
+      .query(`update runs set lease_until = now() + interval '${LEASE}' where ${owned}`, mine)
       .catch(() => {});
-  }, 25000);
+  }, 25_000);
+  const ended = new AbortController();
+  const guard = setInterval(async () => {
+    if (!(await active().catch(() => true))) ended.abort();
+  }, 1000);
   try {
     const visits = await rows<Visit & { failure_reason: string | null }>(
       "select * from visits where run_id = $1 order by seat",
@@ -175,31 +193,20 @@ export async function wrapUp() {
     );
     const full = run.cost >= run.budget ? limitNote(run.budget) : null;
     if (visits.every((v) => v.status === "stopped" && !v.last_page)) {
-      await db().query(
-        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
-        [run.id, full],
-      );
-      return void (await tell(run.id));
+      return await end("stopped", full);
     }
     if (visits.every((v) => v.status === "failed" && v.failure_reason === "limited")) {
-      await db().query(
-        "update runs set status = 'failed', stop_reason = 'limited', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
-        [
-          run.id,
-          "OpenAI kept rate limiting requests. No visitor could complete the test. Wait a few minutes, then start again.",
-        ],
+      return await end(
+        "failed",
+        "OpenAI kept rate limiting requests. No visitor could complete the test. Wait a few minutes, then start again.",
+        "limited",
       );
-      return void (await tell(run.id));
     }
     if (visits.every((v) => ["failed", "stopped"].includes(v.status) && !v.last_page)) {
       const problem =
         visits.find((v) => v.status === "failed" && v.ending)?.ending ??
         "No visitor could open the site.";
-      await db().query(
-        "update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
-        [run.id, problem],
-      );
-      return void (await tell(run.id));
+      return await end("failed", problem);
     }
     const steps = await rows<Step>(
       "select s.* from steps s join visits v on v.id = s.visit_id where v.run_id = $1 order by v.seat, s.n",
@@ -212,22 +219,14 @@ export async function wrapUp() {
         )
       : [];
     if (full && steps.some((step) => step.snag)) {
-      await db().query(
-        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
-        [run.id, full],
-      );
-      return void (await tell(run.id));
+      return await end("stopped", full);
     }
     const issues = await findIssues(
       {
         read: () => readKey(run.owner_id),
-        active: async () =>
-          (
-            await rows(
-              "select 1 from runs where id = $1 and status = 'reading' and lease_until > now()",
-              [run.id],
-            )
-          ).length > 0,
+        active,
+        signal: ended.signal,
+        timeout: 240_000,
       },
       run.goal,
       visits,
@@ -241,11 +240,8 @@ export async function wrapUp() {
     const client = await db().connect();
     try {
       await client.query("begin");
-      const active = await client.query(
-        "select id from runs where id = $1 and status = 'reading' for update",
-        [run.id],
-      );
-      if (!active.rowCount) {
+      const kept = await client.query(`select 1 from runs where ${owned} for update`, mine);
+      if (!kept.rowCount) {
         await client.query("rollback");
         return;
       }
@@ -281,27 +277,26 @@ export async function wrapUp() {
     if (error instanceof VisitEnded) return;
     const failure = error instanceof KeyError ? error : null;
     console.error(`Problem grouping failed (${failure?.reason ?? "review error"}).`);
-    if (failure?.stopsRun) return stopForKey(run.owner_id, run.id, failure);
+    if (!(await active())) return;
+    if (failure?.stopsRun) return await stopForKey(run.owner_id, run.id, failure);
     if (failure?.transient && run.grouping_attempts < attempts) {
       await db().query(
-        "update runs set lease_until = now() + $2 * interval '1 millisecond' where id = $1 and status = 'reading' and grouping_attempts = $3",
-        [run.id, failure.retryAfter ?? 5000, run.grouping_attempts],
+        `update runs set lease_until = now() + $3 * interval '1 millisecond' where ${owned}`,
+        [...mine, failure.retryAfter ?? 5000],
       );
       return;
     }
-    await db().query(
-      "update runs set status = 'failed', problem = $2, finished_at = now(), lease_until = null where id = $1 and status = 'reading'",
-      [
-        run.id,
-        failure
-          ? failure.message
-          : error instanceof Error && error.message === "Grouping limit"
-            ? "There was not enough AI budget left to group these notes."
-            : "Could not finish reviewing this visit. Check the visitor replays and try again.",
-      ],
+    return await end(
+      "failed",
+      failure
+        ? failure.message
+        : error instanceof Error && error.message === "Grouping limit"
+          ? "There was not enough AI budget left to group these notes."
+          : "Could not finish reviewing this visit. Check the visitor replays and try again.",
     );
   } finally {
     clearInterval(heartbeat);
+    clearInterval(guard);
   }
   await tell(run.id);
 }

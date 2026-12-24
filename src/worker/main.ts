@@ -20,6 +20,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
   });
 
 const active = new Set<Promise<void>>();
+let reading: Promise<void> | undefined;
 const rang = doorbell();
 let busy = true;
 let tidied = 0;
@@ -50,7 +51,10 @@ while (open) {
           .finally(() => active.delete(task));
         active.add(task);
       }
-      if (open) await wrapUp();
+      if (open)
+        reading ??= wrapUp()
+          .catch(() => console.error("Could not sum up a visit."))
+          .finally(() => (reading = undefined));
       busy = !process.env.WAKE_URL || active.size > 0 || (await unfinished());
     } catch (error) {
       console.error("Could not process the queue.");
@@ -59,5 +63,5 @@ while (open) {
   await Promise.race([new Promise((done) => setTimeout(done, busy ? 1000 : quietMs)), ...active]);
 }
 
-await Promise.allSettled(active);
+await Promise.allSettled([...active, reading]);
 process.exit(0);

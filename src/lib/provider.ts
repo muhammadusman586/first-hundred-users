@@ -80,7 +80,12 @@ export async function requestWithKey<T>(
 
 export type KeySource =
   | (() => Promise<string>)
-  | { read: () => Promise<string>; active: () => Promise<boolean>; signal?: AbortSignal };
+  | {
+      read: () => Promise<string>;
+      active: () => Promise<boolean>;
+      signal?: AbortSignal;
+      timeout?: number;
+    };
 
 export class VisitEnded extends Error {}
 
@@ -90,11 +95,12 @@ export async function generate<T>(
 ) {
   const load = typeof source === "function" ? source : source.read;
   const signal = typeof source === "function" ? undefined : source.signal;
+  const timeout = typeof source === "function" ? undefined : source.timeout;
   let remaining = 30000;
   for (let n = 0; ; n++) {
     const key = await load();
     try {
-      return await requestWithKey(key, (client) => send(client, signal));
+      return await requestWithKey(key, (client) => send(client, signal), timeout);
     } catch (error) {
       if (signal?.aborted) throw new VisitEnded();
       if (!(error instanceof KeyError) || !error.transient || n >= 2) throw error;
