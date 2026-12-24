@@ -2,7 +2,8 @@ import { visitBudget } from "@/lib/policy";
 import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
-import { isPublic, readUrl } from "@/lib/guard";
+import { requireProof } from "@/lib/siteProof";
+import { readUrl } from "@/lib/guard";
 import { fromOutside, problem } from "@/lib/http";
 import { startRun } from "@/lib/runs";
 import { startVisit } from "@/lib/visitLimits";
@@ -39,13 +40,10 @@ export async function POST(request: Request) {
   } catch {
     return problem("That is not a website address. Try something like example.com.", 400);
   }
-  if (!(await isPublic(url)))
-    return problem(
-      "Visitors can't reach that address. It has to be a website on the public internet.",
-      400,
-    );
   if (!(await keyStatus(owner)))
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
+  const denied = await requireProof(owner, url);
+  if (denied) return denied;
   return startVisit(owner, visitBudget(input.data.crowd), (client) =>
     startRun(owner, { ...input.data, url: url.href }, client),
   );

@@ -10,6 +10,7 @@ import type { Run, Step } from "@/lib/types";
 import type { Pair, Seat } from "@/lib/views";
 import { Avatar } from "./Avatar";
 import { Screen } from "./Screen";
+import { useSiteProof } from "./SiteProofStep";
 import { button, Card } from "./ui";
 import { doing, pageName } from "./words";
 
@@ -17,6 +18,7 @@ const variants = { hands: "a mouse", sight: "sharp eyesight", line: "a fast conn
 
 export function TryChange({ run, issue, seat }: { run: Run; issue: string; seat: Seat }) {
   const router = useRouter();
+  const proof = useSiteProof("Retry");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const available = options(seat.persona);
@@ -33,6 +35,11 @@ export function TryChange({ run, issue, seat }: { run: Run; issue: string; seat:
         body: JSON.stringify({ issue, visit: seat.id, change }),
       });
       const result = await response.json();
+      if (proof.required(result)) {
+        setBusy(false);
+        return;
+      }
+      proof.reset();
       if (response.ok) return router.push(`/run/${result.id}`);
       setError(visitMessage(result));
     } catch {
@@ -59,8 +66,9 @@ export function TryChange({ run, issue, seat }: { run: Run; issue: string; seat:
           </button>
         ))}
       </div>
+      {proof.step}
       {error && (
-        <p role="alert" className="basis-full text-sm text-bad">
+        <p role="alert" className="min-w-0 basis-full wrap-anywhere text-sm text-bad">
           {error}
         </p>
       )}

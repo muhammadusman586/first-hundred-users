@@ -33,7 +33,16 @@ Open http://127.0.0.1:3050/app and sign in to start a visit. The landing page at
 
 When upgrading, run `pnpm db:setup` on the intended database, then restart the web app and worker. Existing visits stay hidden until you run `pnpm claim user_...` with the verified Clerk user ID. This assigns **all** unowned visits to one account. It leaves previously assigned visits alone.
 
-To try it without a website of your own, run `pnpm practice-site` and send visitors to `http://127.0.0.1:3061`, a mango shop with ten planted problems.
+## Verify a website
+
+Fill in New visit and press Send. If the page redirects to a different website, choose **Use this address** to update the website and keep the rest of the draft. Press Send again to check the destination. If proof is needed, choose one option.
+
+- Choose **Download file** and put the text file at `/.well-known/first-hundred-users.txt` on that website. Serve it directly without redirects. Use this option for IP addresses.
+- Add a DNS TXT record with the name and value shown. DNS changes can take time.
+
+Press Check website, then Send. Leave the code in place. Each new visit, repeat and retry checks it again. The code covers all paths on the exact protocol, host and port. A different account, subdomain, parent domain or port needs its own code. Changing `KEY_SECRET` changes all codes.
+
+Hosted copies always require proof. On a local copy only, the exact hosts and ports in `PRACTICE_HOSTS` are exempt. Keep this list limited to trusted fixtures. To try it without a website of your own, set `PRACTICE_HOSTS=127.0.0.1:3061` before starting the app and worker, run `pnpm practice-site` and send visitors to `http://127.0.0.1:3061`, a mango shop with ten planted problems.
 
 ## How it works
 

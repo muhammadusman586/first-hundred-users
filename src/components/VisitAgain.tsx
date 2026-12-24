@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeftRight, RotateCcw } from "lucide-react";
+import { useSiteProof } from "./SiteProofStep";
 import { button } from "./ui";
 import { people } from "./words";
 import type { Run } from "@/lib/types";
 
 export function VisitAgain({ run }: { run: Run }) {
   const router = useRouter();
+  const proof = useSiteProof("Visit again");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function repeat() {
@@ -18,6 +20,11 @@ export function VisitAgain({ run }: { run: Run }) {
     try {
       const response = await fetch(`/api/runs/${run.id}/again`, { method: "POST" });
       const result = await response.json();
+      if (proof.required(result)) {
+        setBusy(false);
+        return;
+      }
+      proof.reset();
       if (response.ok && result.id) return router.push(`/run/${result.id}`);
       setError(visitMessage(result) || "Could not start another visit.");
     } catch {
@@ -45,8 +52,9 @@ export function VisitAgain({ run }: { run: Run }) {
         <RotateCcw size={16} aria-hidden />
         {busy ? "Sending…" : "Visit again"}
       </button>
+      {proof.step}
       {error && (
-        <p role="alert" className="basis-full text-sm text-bad">
+        <p role="alert" className="min-w-0 basis-full wrap-anywhere text-sm text-bad">
           {error}
         </p>
       )}

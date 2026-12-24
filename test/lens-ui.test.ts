@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
@@ -513,3 +514,118 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
     }
   },
 );
+
+for (const width of [390, 1280]) {
+  test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
+    `website verification keeps every visit field and works from the keyboard at ${width}px`,
+    async () => {
+      const context = await make(width);
+      try {
+        await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
+        const page = await context.newPage();
+        const origin = "https://shop.example:8443";
+        const proof = {
+          origin,
+          code: "fhu=" + "x".repeat(43),
+          file: origin + "/.well-known/first-hundred-users.txt",
+          record: "_fhu.shop.example",
+        };
+        const missing = "We haven’t found the proof file yet.";
+        const destination = origin + "/basket";
+        await page.route("**/api/runs", (route) => {
+          const address = route.request().postDataJSON().url;
+          if (address === "http://shop.example")
+            return route.fulfill({
+              status: 400,
+              json: {
+                error: "This address sends visitors to " + origin + ". Use that address instead.",
+                redirectUrl: destination,
+              },
+            });
+          const ip = "https://93.184.216.34";
+          const challenge =
+            address === ip
+              ? { ...proof, origin: ip, file: proof.file.replace(origin, ip), record: null }
+              : proof;
+          return route.fulfill({ status: 428, json: { proof: challenge, error: missing } });
+        });
+        let checks = 0;
+        await page.route("**/api/site-proof", (route) =>
+          ++checks === 1
+            ? route.fulfill({ status: 428, json: { error: missing, proof } })
+            : route.fulfill({ json: { verified: true } }),
+        );
+        if (width === 390) await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto(app + "/app/new");
+        await page.fill("input[name=url]", "http://shop.example");
+        await page.fill("textarea[name=goal]", goal);
+        await page.locator('label:has(input[value="10"])').click();
+        await page.check("input[name=maySubmit]");
+        await page.check("input[name=allowed]");
+        await sendButton(page).click();
+        const check = page.getByRole("button", { name: "Check website" });
+        const swap = page.getByRole("button", { name: "Use this address" });
+        await swap.waitFor();
+        expect(await check.count()).toBe(0);
+        await swap.press("Enter");
+        expect(await page.inputValue("input[name=url]")).toBe(destination);
+        await page.reload();
+        await page.locator("input[name=url]").waitFor();
+        expect(await page.inputValue("input[name=url]")).toBe(destination);
+        await sendButton(page).click();
+        await check.waitFor();
+        const title = page.getByRole("heading", { name: "Show that shop.example:8443 is yours" });
+        await title.waitFor();
+        expect(await page.getByText(missing).count()).toBe(0);
+        await page.waitForFunction(() => document.activeElement?.tagName === "H3");
+        if (width === 390) {
+          const y = (await title.boundingBox())!.y;
+          expect(y).toBeGreaterThanOrEqual(57);
+          expect(y).toBeLessThan(110);
+        }
+        const download = page.waitForEvent("download");
+        await page.getByRole("link", { name: "Download file" }).press("Enter");
+        const file = await download;
+        expect(file.suggestedFilename()).toBe("first-hundred-users.txt");
+        expect(await readFile(await file.path(), "utf8")).toBe(proof.code);
+        for (const theme of ["Light", "Dark"]) {
+          await page.getByRole("button", { name: theme, exact: true }).click();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          expect((await check.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        }
+        for (const [label, value] of [
+          ["value", proof.code],
+          ["name", proof.record],
+          ["type", "TXT"],
+          ["file address", proof.file],
+        ]) {
+          const copy = page.getByRole("button", { name: "Copy " + label });
+          expect((await copy.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+          await copy.press("Enter");
+          await copy.locator("xpath=../..").getByText("Copied", { exact: true }).waitFor();
+          expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(value);
+        }
+        await check.press("Enter");
+        await page.getByText(missing).waitFor();
+        await check.press("Enter");
+        await page.getByText("Verified. Select Send to start the visit.").waitFor();
+        await sendButton(page).click();
+        await check.waitFor();
+        expect(await page.inputValue("input[name=url]")).toBe(origin + "/basket");
+        expect(await page.inputValue("textarea[name=goal]")).toBe(goal);
+        expect(await page.inputValue("input[name=crowd]:checked")).toBe("10");
+        expect(await page.isChecked("input[name=maySubmit]")).toBe(true);
+        expect(await page.isChecked("input[name=allowed]")).toBe(true);
+        await page.fill("input[name=url]", shop);
+        await check.waitFor({ state: "detached" });
+        await page.fill("input[name=url]", "https://93.184.216.34");
+        await sendButton(page).click();
+        await page.getByRole("heading", { name: "Show that 93.184.216.34 is yours" }).waitFor();
+        expect(await page.getByText("Add a DNS record").count()).toBe(0);
+        expect(await page.getByRole("link", { name: "Download file" }).count()).toBe(1);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+}

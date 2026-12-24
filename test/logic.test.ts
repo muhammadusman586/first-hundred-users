@@ -44,10 +44,13 @@ describe("where visitors may go", () => {
     ])
       expect(() => readUrl(u), u).toThrow();
   });
-  test("subdomains are the same site, lookalikes are not", () => {
+  test("navigation stays on the proved origin", () => {
     const home = new URL("https://www.shop.com");
-    expect(sameSite(home, new URL("https://pay.shop.com"))).toBe(true);
-    expect(sameSite(home, new URL("https://shop.com/x"))).toBe(true);
+    expect(sameSite(home, new URL("https://www.shop.com/x"))).toBe(true);
+    expect(sameSite(home, new URL("https://www.shop.com:8443"))).toBe(false);
+    expect(sameSite(home, new URL("http://www.shop.com"))).toBe(false);
+    expect(sameSite(home, new URL("https://pay.shop.com"))).toBe(false);
+    expect(sameSite(home, new URL("https://shop.com/x"))).toBe(false);
     expect(sameSite(home, new URL("https://myshop.com"))).toBe(false);
     expect(sameSite(home, new URL("https://shop.com.evil.com"))).toBe(false);
   });

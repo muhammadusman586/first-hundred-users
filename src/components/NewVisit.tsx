@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { shotDays, visitBudget, successRule } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
+import { useSiteProof } from "./SiteProofStep";
 import { button, Card, IconTile, type Tone } from "./ui";
 import { limits, people } from "./words";
 
@@ -84,15 +85,34 @@ export function NewVisit({
   function settings() {
     if (saveDraft()) router.push("/app/settings?from=new");
   }
+  const proof = useSiteProof("Send");
+  const website = useRef<HTMLInputElement>(null);
+  const [redirectUrl, setRedirectUrl] = useState("");
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const crowd = useMemo(() => makeCrowd(size), [size]);
+
+  function changeWebsite() {
+    proof.reset();
+    setRedirectUrl("");
+    setError("");
+  }
+
+  function applyDestination() {
+    if (!website.current) return;
+    website.current.value = redirectUrl;
+    changeWebsite();
+    saveDraft();
+    website.current.focus();
+  }
 
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (missing) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
+    setRedirectUrl("");
     setError("");
     try {
       const response = await fetch("/api/runs", {
@@ -107,6 +127,20 @@ export function NewVisit({
         }),
       });
       const answer = await response.json();
+      if (
+        formRef.current &&
+        new FormData(formRef.current).get("url") !== form.get("url") &&
+        !response.ok
+      ) {
+        setBusy(false);
+        return;
+      }
+      if (proof.required(answer)) {
+        setBusy(false);
+        return;
+      }
+      proof.reset();
+      if (answer.redirectUrl) setRedirectUrl(answer.redirectUrl);
       if (response.status === 409) setMissing(true);
       if (!response.ok) throw new Error(visitMessage(answer));
       try {
@@ -132,6 +166,8 @@ export function NewVisit({
             Website
             <input
               name="url"
+              ref={website}
+              onChange={changeWebsite}
               required
               defaultValue={draft.url}
               autoComplete="url"
@@ -210,14 +246,24 @@ export function NewVisit({
           <p className="text-sm text-muted">
             Screenshots are deleted {shotDays} days after the visit ends. The written results stay.
           </p>
+          {proof.step}
           {error && (
             <p
               role="alert"
               className="flex items-start gap-2.5 rounded-lg border border-line bg-tint px-3.5 py-3 text-sm text-bad"
             >
               <CircleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
-              {error}
+              <span className="min-w-0 wrap-anywhere">{error}</span>
             </p>
+          )}
+          {redirectUrl && (
+            <button
+              type="button"
+              onClick={applyDestination}
+              className={button.quiet + " min-h-11 justify-self-start"}
+            >
+              Use this address
+            </button>
           )}
           {missing ? (
             <div className="rounded-lg border border-line bg-tint p-4">
