@@ -250,7 +250,7 @@ export function NewVisit({
               {sizes.map((n) => (
                 <label
                   key={n}
-                  className="touch grid min-h-10 cursor-pointer place-items-center rounded-lg font-mono text-sm text-muted tabular-nums transition-colors hover:text-ink has-checked:bg-press has-checked:text-press-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+                  className="grid min-h-10 cursor-pointer pointer-coarse:min-h-11 place-items-center rounded-lg font-mono text-sm text-muted tabular-nums transition-colors hover:text-ink has-checked:bg-press has-checked:text-press-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
                 >
                   <input
                     type="radio"
