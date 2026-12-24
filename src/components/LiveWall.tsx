@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Seat } from "@/lib/views";
 import { Avatar } from "./Avatar";
-import { Card, Skeleton } from "./ui";
+import { Card } from "./ui";
 import { pageName } from "./words";
 
 export function LiveWall({ seats, runId }: { seats: Seat[]; runId: string }) {
@@ -11,8 +11,6 @@ export function LiveWall({ seats, runId }: { seats: Seat[]; runId: string }) {
       aria-label="What visitors see right now"
       className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
     >
-      {inside.length === 0 &&
-        [1, 2, 3].map((n) => <Skeleton key={n} className="h-72 rounded-xl" />)}
       {inside.map((s) => (
         <Link
           key={s.id}
@@ -28,7 +26,12 @@ export function LiveWall({ seats, runId }: { seats: Seat[]; runId: string }) {
                   className="size-full object-cover object-top"
                 />
               ) : (
-                <Skeleton className="size-full rounded-none" />
+                <div className="grid size-full place-items-center">
+                  <p className="flex items-center gap-2 text-sm text-muted">
+                    <span aria-hidden className="size-1.5 animate-breathe rounded-full bg-brand" />
+                    Opening the website
+                  </p>
+                </div>
               )}
             </div>
             <div className="flex gap-3 p-4">
@@ -37,11 +40,11 @@ export function LiveWall({ seats, runId }: { seats: Seat[]; runId: string }) {
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="font-medium">{s.persona.name}</span>
                   <span className="truncate font-mono text-xs text-muted tabular-nums">
-                    {s.steps ? `${s.steps} · ${pageName(s.last_page ?? "/")}` : "Opening"}
+                    {s.steps ? `${s.steps} · ${pageName(s.last_page ?? "/")}` : ""}
                   </span>
                 </div>
                 <p className="mt-1 line-clamp-2 min-h-10 text-sm text-muted">
-                  {s.thought ?? "Opening the website"}
+                  {s.thought ?? "Their first screen shows up here."}
                 </p>
               </div>
             </div>

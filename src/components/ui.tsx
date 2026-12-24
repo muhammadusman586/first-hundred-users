@@ -214,7 +214,7 @@ export function Facts({ facts }: { facts: Fact[] }) {
               <span className="mt-1 block font-mono text-2xl font-medium tracking-tight tabular-nums">
                 {f.value}
               </span>
-              {f.note && <span className="block truncate text-sm text-muted">{f.note}</span>}
+              {f.note && <span className="line-clamp-2 text-sm text-muted">{f.note}</span>}
             </dd>
           </div>
         ))}
