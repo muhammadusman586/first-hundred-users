@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { DELETE } from "@/app/api/runs/[id]/route";
 import { POST as stop } from "@/app/api/runs/[id]/stop/route";
 import { Crowd } from "@/components/Crowd";
+import { closeAccount } from "@/lib/closed";
 import { db, rows } from "@/lib/db";
 import * as ai from "@/lib/openai";
 import { generate } from "@/lib/provider";
@@ -284,4 +285,21 @@ test("a visit on Reading offers both Stop and Delete", async () => {
   expect(html).toMatch(/Stop<\/button>/);
   expect(html).toMatch(/Delete<\/button>/);
   expect(html).not.toContain("Send everyone home");
+});
+
+test("closing the account ends a summary that is being written", async () => {
+  const id = await finished();
+  const summing = wrapUp();
+  try {
+    await until(() => asked === 1);
+    await closeAccount("user_test");
+    await until(() => dropped === 1);
+    await summing;
+    await wrapUp();
+  } finally {
+    await db().query("delete from closed_accounts where owner_id = 'user_test'");
+    await seedKey();
+  }
+  expect(asked).toBe(1);
+  expect(await look(id)).toBeUndefined();
 });

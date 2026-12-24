@@ -31,6 +31,17 @@ Leave out `PRACTICE_HOSTS`. The worker refuses to start with it on a hosted data
 
 An idle worker reads the `/wake` page every 10 seconds. That page changes when a visit starts, so a visit begins within about 10 seconds and Neon can sleep in between. If no worker is running, the visit page says visitors are offline and the visit waits.
 
+### Closed accounts
+
+Clerk tells the app when an account is deleted, and the app deletes everything that person had. Set it up once:
+
+1. Run `pnpm db:setup` on the hosted database and deploy.
+2. In the Clerk Dashboard, open Webhooks and choose Add Endpoint. Use `https://first-hundred-users.vercel.app/api/webhooks` and subscribe to `user.deleted` only.
+3. Copy the endpoint's Signing Secret into Vercel as `CLERK_WEBHOOK_SIGNING_SECRET` for Production, then redeploy.
+4. Restart the worker on the same version. It removes old screenshots from its own disk within an hour.
+
+If a message is missed, Clerk's sender [tries again for about a day](https://docs.svix.com/retries), and it can be [replayed from the Dashboard](https://clerk.com/docs/guides/development/webhooks/overview) for 7 days. After that, run `pnpm accounts` with the hosted `DATABASE_URL` and `CLERK_SECRET_KEY`. It lists people who are no longer in Clerk and changes nothing. `pnpm accounts user_...` deletes the data of one of them, and refuses if the account is still open.
+
 ### Free limits
 
 | Limit | What we expect |
