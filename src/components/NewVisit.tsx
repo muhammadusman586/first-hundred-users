@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { shotDays, visitBudget, successRule } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
+import { useSiteProof } from "./SiteProofStep";
 import { button, Card, IconTile, type Tone } from "./ui";
 import { limits, people } from "./words";
 
@@ -83,6 +84,7 @@ export function NewVisit({
   function settings() {
     if (saveDraft()) router.push("/app/settings?from=new");
   }
+  const proof = useSiteProof();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const crowd = useMemo(() => makeCrowd(size), [size]);
@@ -106,6 +108,19 @@ export function NewVisit({
         }),
       });
       const answer = await response.json();
+      if (
+        formRef.current &&
+        new FormData(formRef.current).get("url") !== form.get("url") &&
+        !response.ok
+      ) {
+        setBusy(false);
+        return;
+      }
+      if (proof.required(answer)) {
+        setBusy(false);
+        return;
+      }
+      proof.reset();
       if (response.status === 409) setMissing(true);
       if (!response.ok) throw new Error(answer.error);
       try {
@@ -131,6 +146,7 @@ export function NewVisit({
             Website
             <input
               name="url"
+              onChange={proof.reset}
               required
               defaultValue={draft.url}
               autoComplete="url"
@@ -209,6 +225,7 @@ export function NewVisit({
           <p className="text-sm text-muted">
             Screenshots are deleted {shotDays} days after the visit ends. The written results stay.
           </p>
+          {proof.step}
           {error && (
             <p
               role="alert"

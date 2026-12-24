@@ -513,3 +513,73 @@ test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
     }
   },
 );
+
+for (const width of [390, 1280]) {
+  test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
+    `website verification keeps every visit field and works from the keyboard at ${width}px`,
+    async () => {
+      const context = await make(width);
+      try {
+        await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
+        const page = await context.newPage();
+        const origin = "https://shop.example:8443";
+        const proof = {
+          origin,
+          code: "fhu=" + "x".repeat(43),
+          file: origin + "/.well-known/first-hundred-users.txt",
+          record: "_fhu.shop.example",
+        };
+        await page.route("**/api/runs", (route) =>
+          route.fulfill({
+            status: 428,
+            json: { proof, error: "We haven’t found the proof file yet." },
+          }),
+        );
+        await page.route("**/api/site-proof", (route) =>
+          route.fulfill({ json: { verified: true } }),
+        );
+        await page.goto(app + "/app/new");
+        await page.fill("input[name=url]", origin + "/basket");
+        await page.fill("textarea[name=goal]", goal);
+        await page.locator('label:has(input[value="10"])').click();
+        await page.check("input[name=maySubmit]");
+        await page.check("input[name=allowed]");
+        await sendButton(page).click();
+        const check = page.getByRole("button", { name: "Check website" });
+        await check.waitFor();
+        expect(await page.evaluate(() => document.activeElement?.textContent)).toBe(
+          "Verify " + origin,
+        );
+        for (const theme of ["Light", "Dark"]) {
+          await page.getByRole("button", { name: theme, exact: true }).click();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          expect((await check.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        }
+        for (const [label, value] of [
+          ["verification code", proof.code],
+          ["record name", proof.record],
+          ["file address", proof.file],
+        ]) {
+          const copy = page.getByRole("button", { name: "Copy " + label });
+          expect((await copy.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+          await copy.press("Enter");
+          await copy.locator("xpath=../..").getByText("Copied", { exact: true }).waitFor();
+          expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(value);
+        }
+        await check.press("Enter");
+        await page.getByText(/Verified\. Keep/).waitFor();
+        await sendButton(page).click();
+        await check.waitFor();
+        expect(await page.inputValue("input[name=url]")).toBe(origin + "/basket");
+        expect(await page.inputValue("textarea[name=goal]")).toBe(goal);
+        expect(await page.inputValue("input[name=crowd]:checked")).toBe("10");
+        expect(await page.isChecked("input[name=maySubmit]")).toBe(true);
+        expect(await page.isChecked("input[name=allowed]")).toBe(true);
+        await page.fill("input[name=url]", shop);
+        await check.waitFor({ state: "detached" });
+      } finally {
+        await context.close();
+      }
+    },
+  );
+}
