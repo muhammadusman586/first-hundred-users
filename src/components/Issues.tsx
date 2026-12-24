@@ -64,6 +64,8 @@ function study(issue: Issue, seats: Seat[]): Hurt {
   };
 }
 
+const allLeft = ({ issue, later }: Hurt) => !issue.stopped && later > 1 && later === issue.visitors;
+
 export function Issues({
   issues,
   seats,
@@ -129,7 +131,7 @@ export function Issues({
           <div className="border-line lg:border-r">
             <ol className="lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto">
               {shown.map((hurt, i) => {
-                const { issue, only, later } = hurt;
+                const { issue, only } = hurt;
                 const mine = hurt === now;
                 const on = mine && (wide || !!open);
                 return (
@@ -153,9 +155,7 @@ export function Issues({
                           ) : (
                             <span>
                               Slowed {issue.visitors}
-                              {later > 1 && later === issue.visitors && (
-                                <span className="text-bad">, all left later</span>
-                              )}
+                              {allLeft(hurt) && <span className="text-bad">, all left later</span>}
                             </span>
                           )}
                           <span className="truncate">{pageName(issue.page)}</span>
@@ -203,15 +203,8 @@ export function Issues({
   );
 }
 
-function Detail({
-  hurt: { issue, proof, groups, only, later },
-  run,
-  reviews,
-}: {
-  hurt: Hurt;
-  run: Run;
-  reviews: Reviews;
-}) {
+function Detail({ hurt, run, reviews }: { hurt: Hurt; run: Run; reviews: Reviews }) {
+  const { issue, proof, groups, later } = hurt;
   const { id: runId, crowd } = run;
   const [at, setAt] = useState(0);
   const one = proof[at];
@@ -220,13 +213,10 @@ function Detail({
     <div className="animate-rise p-5 max-lg:border-t max-lg:border-line sm:p-6 lg:sticky lg:top-16">
       <h3 className="text-xl font-semibold tracking-tight max-lg:sr-only">{issue.title}</h3>
       <div className="flex flex-wrap gap-2 lg:mt-3">
-        {issue.stopped > 0 && <Chip mood="bad">{issue.stopped} gave up</Chip>}
         <Chip>
           Hit {issue.visitors} of {crowd}
         </Chip>
-        {later > 0 && <Chip>{later} left later</Chip>}
-        {only && <Chip>{only}</Chip>}
-        <Chip>{pageName(issue.page)}</Chip>
+        {later > 0 && !allLeft(hurt) && <Chip>{later} left later</Chip>}
       </div>
       <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
         <div>
