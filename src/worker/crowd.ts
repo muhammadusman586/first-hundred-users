@@ -1,7 +1,7 @@
 import { KeyError, VisitEnded } from "../lib/provider";
 import { readKey, stopForKey } from "../lib/keys";
 import type { Enter } from "../lib/browser";
-import { db, rows, tell } from "../lib/db";
+import { db, rows, tell, withAdvisoryLock } from "../lib/db";
 import { findIssues } from "../lib/findings";
 import { isPublic, readUrl } from "../lib/guard";
 import { limitNote } from "../lib/policy";
@@ -18,24 +18,29 @@ const abandoned = "status = 'reading' and (lease_until is null or lease_until < 
 export type Job = Visit & { run: OwnedRun };
 
 export async function claim(): Promise<Job | undefined> {
-  const [found] = await rows<Visit>(`
+  const {
+    rows: [found],
+  } = await withAdvisoryLock("queue:claim", (client) =>
+    client.query<Visit>(`
     with turns as (
       select r.owner_id, max(v.started_at) as last_turn,
-        count(*) filter (where v.status = 'visiting' and v.lease_until > now()) as inside
+        count(*) filter (where v.status = 'visiting' and v.lease_until > statement_timestamp()) as inside
       from visits v join runs r on r.id = v.run_id
       where r.status = 'visiting' group by r.owner_id
     )
-    update visits set status = 'visiting', attempts = attempts + 1, lease_until = now() + interval '${LEASE}', started_at = now()
+    update visits set status = 'visiting', attempts = attempts + 1, lease_until = statement_timestamp() + interval '${LEASE}', started_at = statement_timestamp()
     where id = (
       select v.id from visits v join runs r on r.id = v.run_id join turns t on t.owner_id = r.owner_id
       where r.status = 'visiting' and r.cost < r.budget
-        and ((v.status = 'waiting' and (v.lease_until is null or v.lease_until <= now())) or (v.status = 'visiting' and v.lease_until < now() and v.attempts < ${attempts}))
-      order by t.inside, t.last_turn nulls first, r.created_at, v.seat limit 1 for update of v skip locked
-    ) returning *`);
+        and ((v.status = 'waiting' and (v.lease_until is null or v.lease_until <= statement_timestamp())) or (v.status = 'visiting' and v.lease_until < statement_timestamp() and v.attempts < ${attempts}))
+      order by t.inside, coalesce(t.last_turn, r.created_at), r.created_at, v.seat limit 1 for update of v skip locked
+    ) returning *`),
+  );
   if (!found) return;
   await db().query("delete from steps where visit_id = $1", [found.id]);
   await db().query("delete from shots where visit_id = $1", [found.id]);
   const [run] = await rows<OwnedRun>("select * from runs where id = $1", [found.run_id]);
+  if (!run) return;
   await tell(run.id);
   return { ...found, run };
 }

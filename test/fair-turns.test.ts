@@ -75,7 +75,22 @@ test("visitors lost in a crash do not count as inside", async () => {
   await enter(2);
   await db().query("update visits set lease_until = now() - interval '1 second' where seat < 3");
   await send(ben, 10);
-  expect(owners(await enter(1))).toEqual([ben]);
   const [back] = await enter(1);
   expect(back).toMatchObject({ seat: 1, attempts: 2, run: { owner_id: ann } });
+  expect(owners(await enter(1))).toEqual([ben]);
+});
+
+test("simultaneous claims share the free places between owners", async () => {
+  await send(ann, 100);
+  await send(ben, 5);
+  const jobs = await Promise.all(Array.from({ length: 8 }, async () => (await claim())!));
+  expect(owners(jobs).sort()).toEqual([ann, ann, ann, ann, ben, ben, ben, ben]);
+});
+
+test("a new arrival cannot jump ahead of someone already waiting with nobody inside", async () => {
+  await send(ann, 100);
+  const [first] = await enter(1);
+  await leave(first);
+  await send(ben, 5);
+  expect(owners(await enter(1))).toEqual([ann]);
 });

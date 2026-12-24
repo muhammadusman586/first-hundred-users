@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { db, rows } from "./db";
+import { db, rows, withAdvisoryLock } from "./db";
 import { practiceSite } from "./guard";
 import { problem } from "./http";
 import {
@@ -31,21 +31,7 @@ export async function crowdLimit(owner: string, client: Pick<PoolClient, "query"
   return finished < provenVisits ? firstCrowd : undefined;
 }
 
-export async function withOwnerLock<T>(owner: string, work: (client: PoolClient) => Promise<T>) {
-  const client = await db().connect();
-  try {
-    await client.query("begin");
-    await client.query("select pg_advisory_xact_lock(hashtextextended($1,0))", [owner]);
-    const result = await work(client);
-    await client.query("commit");
-    return result;
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
+export const withOwnerLock = withAdvisoryLock;
 
 function limited(error: string, date: Date) {
   const retryAt = new Date(Math.ceil(date.getTime() / 60000) * 60000).toISOString();
