@@ -103,7 +103,7 @@ export function Journey({
           <button
             type="button"
             onClick={() => setAll(!all)}
-            className="ml-auto min-h-10 text-sm font-medium text-ink underline underline-offset-4"
+            className="touch ml-auto min-h-10 text-sm font-medium text-ink underline underline-offset-4"
           >
             {all ? "Show fewer" : `Show all ${rows.length} pages`}
           </button>
@@ -138,7 +138,7 @@ function Row({
       </div>
       <Meter className="mt-1.5 h-2" parts={parts} max={max} />
       {seats.length > 0 && (
-        <ul className="mt-2.5 flex flex-wrap gap-1.5">
+        <ul className="mt-2.5 flex flex-wrap gap-1.5 pointer-coarse:gap-y-2.5">
           {seats.map((s) => (
             <li key={s.id} data-seat={s.id}>
               <Link
