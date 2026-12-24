@@ -488,3 +488,28 @@ for (const theme of ["Light", "Dark"]) {
     60000,
   );
 }
+
+test.skipIf(!up || process.env.FHU_TEST_LOGIN !== "1")(
+  "a lower spending limit persists on a phone",
+  async () => {
+    const context = await make(390);
+    try {
+      const page = await context.newPage();
+      await page.goto(app + "/app/settings");
+      await page.waitForLoadState("networkidle");
+      const amount = page.getByLabel("24-hour spending limit (USD)");
+      const previous = await amount.inputValue();
+      await amount.fill("2.50");
+      await page.getByRole("button", { name: "Save limit" }).click();
+      await page.getByText("Saved a $2.50 limit for new visits.").waitFor();
+      await page.reload();
+      expect(Number(await amount.inputValue())).toBe(2.5);
+      await page.waitForLoadState("networkidle");
+      await amount.fill(previous);
+      await page.getByRole("button", { name: "Save limit" }).click();
+      await page.getByText(/Saved a \$/).waitFor();
+    } finally {
+      await context.close();
+    }
+  },
+);

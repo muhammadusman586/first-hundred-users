@@ -9,3 +9,6 @@ export const successRule = (maySubmit: boolean) =>
     : "The goal counts as met when the screen shows it is complete without sending, or all required details are ready and only the final send, payment or confirmation remains.";
 
 export const shotDays = 14;
+
+export const dailyStarts = 10;
+export const maxDailyCents = 1500;

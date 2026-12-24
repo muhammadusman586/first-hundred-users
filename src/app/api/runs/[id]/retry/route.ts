@@ -1,13 +1,12 @@
 import { keyStatus } from "@/lib/keys";
 import { account, unauthorized } from "@/lib/account";
 import { z } from "zod";
-import { rows } from "@/lib/db";
 import { isPublic, readUrl } from "@/lib/guard";
 import { fromOutside, isId, problem } from "@/lib/http";
 import { options, without } from "@/lib/limits";
 import { visitBudget } from "@/lib/policy";
 import { snapshot } from "@/lib/views";
-import { wakeWorkers } from "@/lib/wake";
+import { startVisit } from "@/lib/visitLimits";
 
 const input = z
   .object({ issue: z.uuid(), visit: z.uuid(), change: z.enum(["hands", "sight", "line"]) })
@@ -37,8 +36,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return problem("Visitors cannot reach this site.", 400);
   if (!(await keyStatus(owner)))
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
-  const [next] = await rows<{ id: string }>(
-    `
+  return startVisit(owner, Math.min(data.run.budget, visitBudget(1)), async (client) => {
+    const {
+      rows: [next],
+    } = await client.query<{ id: string }>(
+      `
     with source as (
       select r.* from runs r join visits v on v.run_id = r.id join issues i on i.run_id = r.id
       where r.id = $1 and r.owner_id = $7 and v.id = $2 and i.id = $3 and r.status = 'done' for share
@@ -47,16 +49,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       select url,goal,1,may_submit,least(budget,$4),$2,$3,$5,owner_id,true from source returning id
     )
     insert into visits (run_id,seat,persona) select id,1,$6::jsonb from next_run returning run_id as id`,
-    [
-      id,
-      visit,
-      issue,
-      visitBudget(1),
-      change,
-      JSON.stringify(without(seat.persona, change)),
-      owner,
-    ],
-  );
-  if (next) wakeWorkers();
-  return next ? Response.json(next, { status: 201 }) : problem("Original visit unavailable.", 409);
+      [
+        id,
+        visit,
+        issue,
+        visitBudget(1),
+        change,
+        JSON.stringify(without(seat.persona, change)),
+        owner,
+      ],
+    );
+    return next;
+  });
 }

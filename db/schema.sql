@@ -91,3 +91,15 @@ create table if not exists worker_seen (
   at timestamptz not null default now()
 );
 alter table visits add column if not exists failure_reason text;
+
+create table if not exists visit_limits (
+  owner_id text primary key,
+  daily_cents integer not null check (daily_cents between 0 and 1500)
+);
+
+create table if not exists deleted_visit_usage (
+  owner_id text not null,
+  created_at timestamptz not null,
+  cost numeric not null
+);
+create index if not exists deleted_usage_owner_created on deleted_visit_usage (owner_id, created_at desc);

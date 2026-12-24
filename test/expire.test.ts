@@ -1,4 +1,4 @@
-import { seedKey } from "./key-fixture";
+import { resetVisits, seedKey } from "./key-fixture";
 import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -64,7 +64,7 @@ const open = (visit: string) =>
 
 beforeEach(async () => {
   await seedKey(owner);
-  await db().query("delete from runs");
+  await resetVisits();
 });
 afterAll(async () => {
   await Promise.all([...made].map((id) => rm(folder(id), { recursive: true, force: true })));
@@ -108,6 +108,9 @@ test("every way of starting a visit marks it, even from an old one", async () =>
   await db().query("update runs set shots_expire = false where id = $1", [first.id]);
   const again = await repeatRun(owner, first.id);
   expect((await marks(again.id)).shots_expire).toBe(true);
+  await db().query("update runs set status = 'done', finished_at = now() where id = $1", [
+    again.id,
+  ]);
   const [issue] = await rows<{ id: string }>(
     "insert into issues (run_id, rank, title, why, fix, page, evidence, visitors, stopped) values ($1, 1, 'Hidden', 'Hidden', 'Show it', '/', $2, 1, 1) returning id",
     [first.id, JSON.stringify([{ visit: first.visit, n: 1 }])],
