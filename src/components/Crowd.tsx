@@ -169,11 +169,14 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
             run.goal
           ) : (
             <>
-              {run.goal}{" "}
-              <span className="block text-sm">
-                {successRule(run.may_submit)}
-                {single && ` · AI cost $${run.cost.toFixed(2)}`}
-              </span>
+              {run.goal}
+              {single && ` · AI cost $${run.cost.toFixed(2)}`}
+              <details className="text-sm">
+                <summary className="inline-flex min-h-8 items-center underline decoration-line underline-offset-4 hover:text-ink max-sm:min-h-11">
+                  What counts as getting there?
+                </summary>
+                <p className="pb-1 text-ink-2">{successRule(run.may_submit)}</p>
+              </details>
             </>
           )
         }
@@ -196,7 +199,7 @@ export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limit
                 type="button"
                 ref={confirm.opener}
                 onClick={confirm.ask}
-                className={button.quiet}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-tint-strong hover:text-bad max-sm:-ml-3 max-sm:min-h-11"
               >
                 <Trash2 size={16} strokeWidth={1.75} />
                 Delete
