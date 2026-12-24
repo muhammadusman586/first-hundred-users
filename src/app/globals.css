@@ -184,6 +184,20 @@
   }
 }
 
+@utility touch {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: 50%;
+      height: max(100%, 44px);
+      translate: 0 -50%;
+    }
+  }
+}
+
 @utility stagger {
   & > * {
     animation: var(--animate-rise);
