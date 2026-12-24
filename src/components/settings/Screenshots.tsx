@@ -1,20 +1,21 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { button, Setting } from "../ui";
 import { useConfirm } from "../useConfirm";
+import { daysLong } from "../words";
 import { Choice } from "./Choice";
-import { saveShotDays, type Finished } from "./sample";
+import { ask } from "./request";
 import { Status, type Progress } from "./Status";
-
-const span = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
 
 export function Screenshots({
   initial,
   olderThan,
 }: {
   initial: number;
-  olderThan: Finished["olderThan"];
+  olderThan: Record<number, number>;
 }) {
+  const router = useRouter();
   const [days, setDays] = useState(initial);
   const [wanted, setWanted] = useState(initial);
   const [progress, setProgress] = useState<Progress>({ kind: "idle" });
@@ -42,12 +43,16 @@ export function Screenshots({
     const asked = confirm.asking;
     setProgress({ kind: "saving", text: "Saving…" });
     try {
-      await saveShotDays(next);
-      setDays(next);
-      setProgress({ kind: "saved", text: `Screenshots are kept for ${span(next)}.` });
+      const { shotDays } = await ask<{ shotDays: number }>("PUT", "/api/settings", {
+        shotDays: next,
+      });
+      setDays(shotDays);
+      setWanted(shotDays);
+      setProgress({ kind: "saved", text: `Screenshots are kept for ${daysLong(shotDays)}.` });
+      router.refresh();
     } catch {
       setWanted(days);
-      setProgress({ kind: "error", text: `Could not save. Still ${span(days)}.` });
+      setProgress({ kind: "error", text: `Could not save. Still ${daysLong(days)}.` });
     }
     if (asked) close();
   }
@@ -63,7 +68,7 @@ export function Screenshots({
           label="Keep screenshots for"
           value={confirm.asking || busy ? wanted : days}
           busy={busy}
-          options={[1, 7, 14].map((n) => ({ value: n, label: span(n) }))}
+          options={[1, 7, 14].map((n) => ({ value: n, label: daysLong(n) }))}
           onChange={pick}
         />
       </div>
@@ -76,8 +81,8 @@ export function Screenshots({
           </p>
           <p className="mt-1 text-sm text-ink-2">
             {gone
-              ? `Those visits ended more than ${span(wanted)} ago. You can’t get the screenshots back.`
-              : `From now on, screenshots go ${span(wanted)} after a visit ends.`}
+              ? `Those visits ended more than ${daysLong(wanted)} ago. You can’t get the screenshots back.`
+              : `From now on, screenshots go ${daysLong(wanted)} after a visit ends.`}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button
@@ -89,7 +94,7 @@ export function Screenshots({
               }}
               className={button.quiet + " min-h-11"}
             >
-              Keep {span(days)}
+              Keep {daysLong(days)}
             </button>
             <button
               type="button"
@@ -97,7 +102,7 @@ export function Screenshots({
               onClick={() => confirm.settled() && save(wanted)}
               className={`${button.quiet} min-h-11 ${gone ? "enabled:text-bad" : ""}`}
             >
-              {gone ? `Delete and keep ${span(wanted)}` : `Change to ${span(wanted)}`}
+              {gone ? `Delete and keep ${daysLong(wanted)}` : `Change to ${daysLong(wanted)}`}
             </button>
           </div>
         </div>

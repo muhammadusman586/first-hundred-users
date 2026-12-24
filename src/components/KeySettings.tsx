@@ -2,16 +2,11 @@
 import { ArrowUpRight, Check, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { checkKey, type KeyCheck } from "./settings/sample";
+import { ask, Refused } from "./settings/request";
 import { useLocal, when } from "./settings/when";
 import { button, Chip, Setting } from "./ui";
 
 type Saved = { last4: string; checked_at: string };
-const checks: Record<KeyCheck, string> = {
-  working: "",
-  rejected: "OpenAI rejected this key. Replace it before your next visit.",
-  unreachable: "Could not reach OpenAI. Your key is still saved. Try again in a minute.",
-};
 
 export function KeySettings({
   initial,
@@ -27,29 +22,44 @@ export function KeySettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
-  const [check, setCheck] = useState<KeyCheck>("working");
+  const [rejected, setRejected] = useState("");
+  const [wait, setWait] = useState("");
   const local = useLocal();
   const replaceButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<"edit" | "remove" | null>(null);
 
+  useEffect(() => {
+    setSaved(initial);
+    if (!initial) setMode("edit");
+  }, [initial]);
+
   function show(next: typeof mode, from: "edit" | "remove" | null = null) {
     opener.current = from;
     setMode(next);
     setError("");
+    setWait("");
   }
 
   async function recheck() {
     setChecking(true);
     setError("");
-    const answer = await checkKey().catch((): KeyCheck => "unreachable");
-    if (answer === "unreachable") setError(checks.unreachable);
-    else {
-      setCheck(answer);
-      setSaved((key) => key && { ...key, checked_at: new Date().toISOString() });
+    setWait("");
+    try {
+      setSaved(await ask<Saved>("POST", "/api/key/check"));
+      setRejected("");
+    } catch (failure) {
+      const { status, message } = failure instanceof Refused ? failure : new Refused(0, "");
+      if (status === 400) {
+        setRejected(message);
+        router.refresh();
+      } else if (status === 429) setWait(message);
+      else if (status === 503) setError(`${message} Your key is still saved.`);
+      else setError("Could not check your key. It is still saved. Try again in a minute.");
+    } finally {
+      setChecking(false);
     }
-    setChecking(false);
   }
 
   useEffect(() => {
@@ -91,7 +101,7 @@ export function KeySettings({
         return;
       }
       setSaved(removing ? null : await response.json());
-      setCheck("working");
+      setRejected("");
       show(removing ? "edit" : "view", "edit");
       if (returnToVisit && !removing) window.location.replace("/app/new?resume=1");
       else router.refresh();
@@ -128,19 +138,16 @@ export function KeySettings({
               <span className="font-medium">
                 Saved key <span className="font-mono">••••{saved.last4}</span>
               </span>
-              <Chip
-                icon={check === "working" ? Check : CircleAlert}
-                mood={check === "working" ? "good" : "bad"}
-              >
-                {check === "working" ? "Accepted" : "Rejected"}
+              <Chip icon={rejected ? CircleAlert : Check} mood={rejected ? "bad" : "good"}>
+                {rejected ? "Rejected" : "Accepted"}
               </Chip>
             </div>
             <p className="mt-1 min-h-5 text-sm text-muted">
-              {checking ? "Asking OpenAI…" : local && `Last checked ${when(saved.checked_at)}`}
+              {checking ? "Asking OpenAI…" : local && `Last accepted ${when(saved.checked_at)}`}
             </p>
-            {check !== "working" && (
+            {rejected && (
               <p role="alert" className="mt-2 text-sm text-bad">
-                {checks[check]}
+                {rejected}
               </p>
             )}
           </div>
@@ -152,6 +159,7 @@ export function KeySettings({
             </button>
             <button
               ref={replaceButton}
+              disabled={checking}
               className={button.quiet + " min-h-11"}
               onClick={() => show("edit", "edit")}
             >
@@ -159,6 +167,7 @@ export function KeySettings({
             </button>
             <button
               ref={removeButton}
+              disabled={checking}
               className={button.quiet + " min-h-11"}
               onClick={() => show("remove", "remove")}
             >
@@ -210,6 +219,7 @@ export function KeySettings({
             </div>
           </form>
         )}
+        {wait && <p className="mt-3 text-sm text-ink-2">{wait}</p>}
         {error && (
           <p role="alert" className="mt-3 text-sm text-bad">
             {error}

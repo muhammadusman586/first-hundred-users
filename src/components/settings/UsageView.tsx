@@ -2,11 +2,18 @@
 import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { dailyStarts, siteStarts } from "@/lib/policy";
+import { siteStarts, visitBudget } from "@/lib/policy";
+import type { settingsUsage } from "@/lib/visitLimits";
 import { button, Meter, Setting, type Mood } from "../ui";
-import type { Usage } from "./sample";
 import { useLocal, when } from "./when";
 
+type Counted = Awaited<ReturnType<typeof settingsUsage>>;
+export type Usage = Omit<Counted, "nextStartAt" | "nextBudgetAt"> & {
+  nextStartAt?: string;
+  nextBudgetAt?: string;
+};
+
+const smallest = visitBudget(1);
 const money = (n: number) => `$${n.toFixed(2)}`;
 
 function Amount({
@@ -39,17 +46,21 @@ function Amount({
   );
 }
 
-function message(usage: Usage, cents: number, local: boolean) {
-  const next = usage.nextPlace && (local ? when(usage.nextPlace) : "…");
-  if (!cents) return "Your $0 spending limit pauses new visits.";
-  if (usage.visits >= dailyStarts)
-    return `All ${dailyStarts} places are used. Start again ${next}.`;
-  if (usage.held) return `${money(usage.held)} is held for the visit running now.`;
-  if (next) return `The next place frees up ${next}.`;
+function message(usage: Usage, left: number, local: boolean) {
+  const at = (iso?: string) => iso && (local ? when(iso) : "…");
+  const place = at(usage.nextStartAt);
+  const budget = at(usage.nextBudgetAt);
+  if (!usage.spendingLimit) return "Your $0 spending limit pauses new visits.";
+  if (usage.held) return `${money(usage.held)} is held for your visit in progress.`;
+  if (usage.starts >= usage.startLimit)
+    return `All ${usage.startLimit} places are used. Start again ${place}.`;
+  if (left < smallest)
+    return `The smallest visit needs ${money(smallest)}. ${budget ? `More frees up ${budget}.` : "Raise your limit below."}`;
+  if (place) return `The next place frees up ${place}.`;
   return "No visits in the last 24 hours.";
 }
 
-export function UsageView({ usage, cents }: { usage: Usage | null; cents: number }) {
+export function UsageView({ usage }: { usage: Usage | null }) {
   const router = useRouter();
   const local = useLocal();
   const [loading, reload] = useTransition();
@@ -70,10 +81,10 @@ export function UsageView({ usage, cents }: { usage: Usage | null; cents: number
         </button>
       </Setting>
     );
-  const cap = cents / 100;
+  const cap = usage.spendingLimit;
   const used = usage.spent + usage.held;
   const left = Math.max(0, cap - used);
-  const full = usage.visits >= dailyStarts;
+  const full = usage.starts >= usage.startLimit;
   const mood: Mood = left <= 0 ? "ok" : "brand";
   return (
     <Setting
@@ -83,15 +94,15 @@ export function UsageView({ usage, cents }: { usage: Usage | null; cents: number
       <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
         <Amount
           label="Visits started"
-          value={String(usage.visits)}
-          of={String(dailyStarts)}
-          left={full ? "None left" : `${dailyStarts - usage.visits} left`}
+          value={String(usage.starts)}
+          of={String(usage.startLimit)}
+          left={full ? "None left" : `${usage.startLimit - usage.starts} left`}
         >
           <span aria-hidden className="grid auto-cols-fr grid-flow-col gap-1">
-            {Array.from({ length: dailyStarts }, (_, i) => (
+            {Array.from({ length: usage.startLimit }, (_, i) => (
               <span
                 key={i}
-                className={`h-1.5 rounded-full ${i >= usage.visits ? "bg-tint-strong" : full ? "bg-ok" : "bg-brand"}`}
+                className={`h-1.5 rounded-full ${i >= usage.starts ? "bg-tint-strong" : full ? "bg-ok" : "bg-brand"}`}
               />
             ))}
           </span>
@@ -100,7 +111,7 @@ export function UsageView({ usage, cents }: { usage: Usage | null; cents: number
           label="AI cost"
           value={money(used)}
           of={money(cap)}
-          left={cents ? `${money(left)} left` : "Paused"}
+          left={cap ? `${money(left)} left` : "Paused"}
         >
           <Meter
             max={Math.max(cap, 0.01)}
@@ -112,7 +123,7 @@ export function UsageView({ usage, cents }: { usage: Usage | null; cents: number
         </Amount>
       </dl>
       <p className="mt-6 border-t border-line pt-4 text-sm text-ink-2">
-        {message(usage, cents, local)}
+        {message(usage, left, local)}
       </p>
     </Setting>
   );
@@ -120,9 +131,12 @@ export function UsageView({ usage, cents }: { usage: Usage | null; cents: number
 
 export function MonthView({ usage }: { usage: Usage }) {
   const { visits, visitors, cost } = usage.month;
-  const month = new Date().toLocaleDateString("en-GB", { month: "long" });
+  const month = new Date().toLocaleDateString("en-GB", {
+    month: "long",
+    timeZone: "UTC",
+  });
   return (
-    <Setting title="This month" note={`Since 1 ${month}.`}>
+    <Setting title="This month" note={`Since 1 ${month}, UTC time. Includes visits you deleted.`}>
       <dl className="grid grid-cols-3 gap-4">
         {[
           ["Visits", visits],

@@ -1,23 +1,24 @@
 import type { Metadata } from "next";
-import { sampleDefaults, sampleFinished } from "@/components/settings/sample";
 import { Screenshots } from "@/components/settings/Screenshots";
 import { DeleteVisits, DownloadData } from "@/components/settings/YourData";
 import { requireAccount } from "@/lib/account";
+import { trips } from "@/lib/overview";
+import { finishedVisits, preferences } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your data" };
 
-export default async function DataPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ sample?: string }>;
-}) {
-  await requireAccount();
-  const finished = sampleFinished((await searchParams).sample);
+export default async function DataPage() {
+  const owner = await requireAccount();
+  const [{ shotDays }, finished, all] = await Promise.all([
+    preferences(owner),
+    finishedVisits(owner),
+    trips(owner),
+  ]);
   return (
     <>
-      <Screenshots initial={sampleDefaults.shotDays} olderThan={finished.olderThan} />
-      <DownloadData empty={!finished.visits} />
+      <Screenshots initial={shotDays} olderThan={finished.olderThan} />
+      <DownloadData empty={!all.length} />
       <DeleteVisits initial={finished.visits} />
     </>
   );

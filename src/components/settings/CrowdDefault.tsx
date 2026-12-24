@@ -1,9 +1,10 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { firstCrowdNote, visitBudget } from "@/lib/policy";
 import { Setting } from "../ui";
 import { Choice } from "./Choice";
-import { saveCrowd } from "./sample";
+import { ask } from "./request";
 import { Status, type Progress } from "./Status";
 
 const sizes = [5, 10, 25, 50, 100];
@@ -17,6 +18,7 @@ export function CrowdDefault({
   most?: number;
   cents: number;
 }) {
+  const router = useRouter();
   const [size, setSize] = useState(Math.min(initial, most));
   const [progress, setProgress] = useState<Progress>({ kind: "idle" });
   const budget = visitBudget(size);
@@ -26,8 +28,10 @@ export function CrowdDefault({
     setSize(next);
     setProgress({ kind: "saving", text: "Saving…" });
     try {
-      await saveCrowd(next);
-      setProgress({ kind: "saved", text: `New visits start with ${next} visitors.` });
+      const { crowd } = await ask<{ crowd: number }>("PUT", "/api/settings", { crowd: next });
+      setSize(crowd);
+      setProgress({ kind: "saved", text: `New visits start with ${crowd} visitors.` });
+      router.refresh();
     } catch {
       setSize(before);
       setProgress({ kind: "error", text: `Could not save. Still ${before} visitors.` });

@@ -1,25 +1,33 @@
 import type { Metadata } from "next";
-import { sampleUsage } from "@/components/settings/sample";
-import { MonthView, UsageView } from "@/components/settings/UsageView";
+import { MonthView, UsageView, type Usage } from "@/components/settings/UsageView";
 import { VisitLimits } from "@/components/VisitLimits";
 import { requireAccount } from "@/lib/account";
-import { dailyLimit } from "@/lib/visitLimits";
+import { dailyLimit, settingsUsage } from "@/lib/visitLimits";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Usage" };
 
-export default async function UsagePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ sample?: string }>;
-}) {
-  const limit = await dailyLimit(await requireAccount());
-  const { sample } = await searchParams;
-  const usage = sampleUsage(sample);
+async function load(owner: string): Promise<Usage | null> {
+  try {
+    const usage = await settingsUsage(owner);
+    return {
+      ...usage,
+      nextStartAt: usage.nextStartAt?.toISOString(),
+      nextBudgetAt: usage.nextBudgetAt?.toISOString(),
+    };
+  } catch {
+    console.error("Could not load usage for Settings.");
+    return null;
+  }
+}
+
+export default async function UsagePage() {
+  const owner = await requireAccount();
+  const [limit, usage] = await Promise.all([dailyLimit(owner), load(owner)]);
   return (
     <>
-      <UsageView usage={usage} cents={sample === "paused" ? 0 : limit} />
-      <VisitLimits initial={sample === "paused" ? 0 : limit} />
+      <UsageView usage={usage} />
+      <VisitLimits initial={limit} />
       {usage && <MonthView usage={usage} />}
     </>
   );
