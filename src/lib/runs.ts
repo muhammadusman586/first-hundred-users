@@ -120,19 +120,21 @@ export async function stopRun(owner: string, id: string, reading = false) {
   }
 }
 
+export const finishedRun = "status in ('done','stopped','failed')";
+
 export async function removeRuns(owner: string, id?: string) {
   const removed = await withOwnerLock(owner, async (client) => {
     const { rows } = await client.query<{ id: string }>(
       `
  with removed as (
  delete from runs where owner_id=$1 and ($2::uuid is null or id=$2)
- and (status in ('done','stopped','failed') or
+ and (${finishedRun} or
  ($2::uuid is not null and (status='reading' or
  (status='visiting' and not exists (select 1 from visits where run_id=runs.id and status in ('waiting','visiting'))))))
- returning id,owner_id,created_at,cost,status
+ returning id,owner_id,created_at,cost,status,crowd
  ), recorded as (
- insert into deleted_visit_usage (owner_id,created_at,cost,finished)
- select owner_id,created_at,cost,status='done' from removed
+ insert into deleted_visit_usage (owner_id,created_at,cost,finished,crowd)
+ select owner_id,created_at,cost,status='done',crowd from removed
  ) select id from removed`,
       [owner, id],
     );
