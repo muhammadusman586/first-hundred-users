@@ -47,6 +47,7 @@ export function VisitChart({ trips }: { trips: Trip[] }) {
       reached,
       gaveUp,
       date: day.format(new Date(created_at)),
+      at: time.format(new Date(created_at)),
     }));
   if (!bars.length)
     return (

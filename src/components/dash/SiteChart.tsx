@@ -3,7 +3,14 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-export type Bar = { id: string; site: string; reached: number; gaveUp: number; date: string };
+export type Bar = {
+  id: string;
+  site: string;
+  reached: number;
+  gaveUp: number;
+  date: string;
+  at: string;
+};
 
 export function SiteChart({ bars: every }: { bars: Bar[] }) {
   const sites = [...new Set(every.map((b) => b.site))];
@@ -61,7 +68,7 @@ export function SiteChart({ bars: every }: { bars: Bar[] }) {
               >
                 <Link
                   href={`/run/${b.id}`}
-                  aria-label={`${b.site}, ${b.date}: ${b.reached} got there, ${b.gaveUp} gave up`}
+                  aria-label={`${b.site}, ${b.at}: ${b.reached} got there, ${b.gaveUp} gave up`}
                   className="group relative flex h-full flex-col rounded-md"
                 >
                   <span
@@ -80,7 +87,7 @@ export function SiteChart({ bars: every }: { bars: Bar[] }) {
                     )}
                   </span>
                   <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden origin-bottom -translate-x-1/2 scale-95 opacity-0 transition-[opacity,scale,display] transition-discrete duration-150 ease-out rounded-lg border border-line bg-card px-3 py-2 text-xs whitespace-nowrap shadow-card group-hover:block group-hover:scale-100 group-hover:opacity-100 group-focus-visible:block group-focus-visible:scale-100 group-focus-visible:opacity-100 starting:group-hover:scale-95 starting:group-hover:opacity-0">
-                    <span className="block font-medium">{b.date}</span>
+                    <span className="block font-medium">{b.at}</span>
                     <span className="mt-0.5 block text-muted">
                       {b.reached} of {b.reached + b.gaveUp} got there
                     </span>
