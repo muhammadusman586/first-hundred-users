@@ -4,12 +4,12 @@ import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { firstCrowdNote, shotDays, visitBudget } from "@/lib/policy";
+import { firstCrowdNote, visitBudget } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
 import { useSiteProof } from "./SiteProofStep";
 import { button, Card, IconTile, Skeleton } from "./ui";
-import { limits, people } from "./words";
+import { daysLong, limits, people } from "./words";
 
 const ideas = [
   "Find out what it costs",
@@ -30,10 +30,14 @@ export function NewVisit({
   goal,
   hasKey,
   most = 100,
+  usual,
+  shotDays,
   draftId,
 }: {
   hasKey: boolean;
   most?: number;
+  usual: number;
+  shotDays: number;
   draftId: string;
   url?: string;
   goal?: string;
@@ -43,7 +47,7 @@ export function NewVisit({
   const [missing, setMissing] = useState(!hasKey);
   const prefilled = url !== undefined || goal !== undefined;
   const [restored, setRestored] = useState(prefilled);
-  const [size, setSize] = useState<number>(5);
+  const [size, setSize] = useState<number>(usual);
   const [draft, setDraft] = useState({ url, goal, maySubmit: false, allowed: false });
   const [typed, setTyped] = useState<string>();
   const wish = typed ?? draft.goal ?? "";
@@ -300,7 +304,8 @@ export function NewVisit({
             </label>
           </div>
           <p className="text-sm text-muted">
-            Screenshots are deleted {shotDays} days after the visit ends. The written results stay.
+            Screenshots are deleted {daysLong(shotDays)} after the visit ends. The written results
+            stay.
           </p>
           {proof.step}
           {error && (

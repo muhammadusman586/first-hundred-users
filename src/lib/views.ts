@@ -34,7 +34,8 @@ export async function snapshot(owner: string, id: string): Promise<Snapshot | un
     getRun(owner, id),
     rows<Seat>(
       `select v.id, v.seat, v.persona, v.status, v.goal_outcome, v.ending, v.last_page, coalesce(s.n, 0) as steps, s.thought,
-      (select shots_deleted_at is not null from runs where id = v.run_id) as shots_gone
+      (select shots_deleted_at is not null from runs where id = v.run_id) as shots_gone,
+      (select shots_deleted_after from runs where id = v.run_id) as shots_deleted_after
       from visits v left join lateral (select n, thought from steps where visit_id = v.id order by n desc limit 1) s on true
       where v.run_id = $1 and v.run_id in (select id from runs where owner_id=$2) order by v.seat`,
       [id, owner],
@@ -105,7 +106,7 @@ export const pastRuns = (owner: string) =>
 export async function replay(owner: string, runId: string, visitId: string) {
   const [[visit], steps] = await Promise.all([
     rows<Visit>(
-      "select v.*, r.shots_deleted_at is not null as shots_gone from visits v join runs r on r.id=v.run_id where v.id = $1 and v.run_id = $2 and r.owner_id=$3",
+      "select v.*, r.shots_deleted_after, r.shots_deleted_at is not null as shots_gone from visits v join runs r on r.id=v.run_id where v.id = $1 and v.run_id = $2 and r.owner_id=$3",
       [visitId, runId, owner],
     ),
     rows<Step>(

@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { dailyStarts, maxDailyCents, siteStarts } from "@/lib/policy";
+import { maxDailyCents } from "@/lib/policy";
 import { button, Setting } from "./ui";
 
 export function VisitLimits({ initial }: { initial: number }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -20,6 +22,7 @@ export function VisitLimits({ initial }: { initial: number }) {
       });
       if (!response.ok) throw new Error();
       setMessage(`Saved a $${(cents / 100).toFixed(2)} limit for new visits.`);
+      router.refresh();
     } catch {
       setMessage("Could not save your limit. Please try again.");
     } finally {
@@ -27,10 +30,7 @@ export function VisitLimits({ initial }: { initial: number }) {
     }
   }
   return (
-    <Setting
-      title="Visit limits"
-      note={`Start up to ${dailyStarts} visits in any 24 hours, one at a time. Each repeat or retry counts as a new visit. One website can get up to ${siteStarts} visits in 24 hours from everyone together.`}
-    >
+    <Setting title="Spending limit" note="The most your visits can spend on AI in any 24 hours.">
       <form className="flex flex-wrap items-end gap-3" onSubmit={save}>
         <label className="grid min-w-0 flex-1 basis-52 gap-2 text-sm font-medium">
           24-hour spending limit (USD)

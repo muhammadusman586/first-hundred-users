@@ -3,6 +3,7 @@ import { getRun } from "@/lib/runs";
 import { isId } from "@/lib/http";
 import { keyStatus } from "@/lib/keys";
 import { requireAccount } from "@/lib/account";
+import { preferences } from "@/lib/settings";
 import { crowdLimit } from "@/lib/visitLimits";
 import type { Metadata } from "next";
 import { Title } from "@/components/dash/Results";
@@ -19,6 +20,7 @@ export default async function New({
   const owner = await requireAccount();
   const hasKey = !!(await keyStatus(owner));
   const most = await crowdLimit(owner);
+  const { crowd, shotDays } = await preferences(owner);
   const { url, goal, restart } = await searchParams;
   const original = restart && isId(restart) ? await getRun(owner, restart) : undefined;
   if (restart && !original) notFound();
@@ -30,6 +32,8 @@ export default async function New({
       <NewVisit
         hasKey={hasKey}
         most={most}
+        usual={crowd}
+        shotDays={shotDays}
         draftId={"new-visit:" + owner}
         url={original?.url ?? url}
         goal={original?.goal ?? goal}

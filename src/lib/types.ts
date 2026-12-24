@@ -48,6 +48,7 @@ export type Visit = {
   ending: string | null;
   last_page: string | null;
   shots_gone?: boolean;
+  shots_deleted_after?: number | null;
 };
 
 export type Step = {

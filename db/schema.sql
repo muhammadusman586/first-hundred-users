@@ -106,6 +106,7 @@ create table if not exists deleted_visit_usage (
   cost numeric not null
 );
 alter table deleted_visit_usage add column if not exists finished boolean not null default false;
+alter table deleted_visit_usage add column if not exists crowd integer;
 create index if not exists deleted_usage_owner_created on deleted_visit_usage (owner_id, created_at desc);
 
 create table if not exists closed_accounts (
@@ -134,3 +135,11 @@ create table if not exists release_checks (
 create unique index if not exists release_checks_unique on release_checks (owner_id, md5(url), goal);
 alter table runs add column if not exists release_check_id uuid references release_checks(id) on delete set null;
 create index if not exists runs_release_recent on runs (release_check_id, created_at desc) where release_check_id is not null;
+
+create table if not exists preferences (
+  owner_id text primary key,
+  crowd integer not null default 5 check (crowd in (5,10,25,50,100)),
+  shot_days integer not null default 14 check (shot_days in (1,7,14))
+);
+alter table runs add column if not exists shots_deleted_after integer;
+alter table api_keys add column if not exists check_started_at timestamptz;

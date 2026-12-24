@@ -95,7 +95,7 @@ export function Links({ counts }: { counts?: Counts }) {
           href="/app/settings"
           icon={Settings}
           label="Settings"
-          current={path === "/app/settings"}
+          current={path.startsWith("/app/settings")}
         />
       </ul>
     </nav>
@@ -147,6 +147,10 @@ export function PhoneMenu({ children }: { children: React.ReactNode }) {
 const names: Record<string, string> = {
   "/app": "Overview",
   "/app/settings": "Settings",
+  "/app/settings/usage": "Usage",
+  "/app/settings/your-data": "Your data",
+  "/app/account": "Account",
+  "/app/account/security": "Security",
   "/app/new": "New visit",
   "/app/visits": "Visits",
   "/app/problems": "Problems",
@@ -167,10 +171,17 @@ export function Crumbs() {
             ? [["Compare"] as [string]]
             : []),
       ]
-    : [
-        [names[path] ?? "Not found", site && names[path] ? path : undefined],
-        ...(site && names[path] ? [[site] as [string]] : []),
-      ];
+    : /^\/app\/(settings|account)\/./.test(path)
+      ? [
+          path.startsWith("/app/settings")
+            ? ["Settings", "/app/settings"]
+            : ["Account", "/app/account"],
+          [names[path] ?? "Not found"],
+        ]
+      : [
+          [names[path] ?? "Not found", site && names[path] ? path : undefined],
+          ...(site && names[path] ? [[site] as [string]] : []),
+        ];
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-2 text-sm">
@@ -188,7 +199,10 @@ export function Crumbs() {
               </span>
             )}
             {href ? (
-              <Link href={href} className="touch text-muted transition-colors hover:text-ink">
+              <Link
+                href={href}
+                className="flex min-h-11 items-center text-muted transition-colors hover:text-ink"
+              >
                 {label}
               </Link>
             ) : (
