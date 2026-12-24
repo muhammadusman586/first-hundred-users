@@ -40,7 +40,7 @@ Fill in New visit and press Send. If the page redirects to a different website, 
 - Choose **Download file** and put the text file at `/.well-known/first-hundred-users.txt` on that website. Serve it directly without redirects. Use this option for IP addresses.
 - Add a DNS TXT record with the name and value shown. DNS changes can take time.
 
-Press Check website, then Send. Leave the code in place. Each new visit, repeat and retry checks it again. The code covers all paths on the exact protocol, host and port. A different account, subdomain, parent domain or port needs its own code. Changing `KEY_SECRET` changes all codes.
+Press Check website, then Send. Leave the code in place. Each new visit, repeat and retry checks it again. The code covers all paths on the exact protocol, host and port. A different account, subdomain, parent domain or port needs its own code. Only ports 80 and 443 are allowed. Changing `KEY_SECRET` changes all codes.
 
 Hosted copies always require proof. On a local copy only, the exact hosts and ports in `PRACTICE_HOSTS` are exempt. Keep this list limited to trusted fixtures. To try it without a website of your own, set `PRACTICE_HOSTS=127.0.0.1:3061` before starting the app and worker, run `pnpm practice-site` and send visitors to `http://127.0.0.1:3061`, a mango shop with ten planted problems.
 

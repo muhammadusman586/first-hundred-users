@@ -112,3 +112,9 @@ create table if not exists closed_accounts (
   runs uuid[] not null default '{}',
   closed_at timestamptz not null default now()
 );
+
+create table if not exists site_visits (
+  site text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_visits_recent on site_visits (site, created_at desc);
