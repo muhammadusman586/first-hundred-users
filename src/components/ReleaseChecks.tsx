@@ -8,30 +8,35 @@ import { button, Card } from "./ui";
 import { useConfirm } from "./useConfirm";
 import { SmallerCrowd, useRepeat } from "./VisitAgain";
 
+export function verdict(now: number, before: number, crowd: number) {
+  const gap = now - before;
+  if (Math.abs(gap) >= Math.max(3, crowd / 10))
+    return `${gap > 0 ? "More" : "Fewer"} visitors got there than last time`;
+  if (!now && !before) return "Nobody got there either time";
+  if (now === crowd && before === crowd) return "Everyone got there both times";
+  return "About as many got there as last time";
+}
+
 function Results({ check, limited }: { check: ReleaseCheck; limited: boolean }) {
   const { last, previous, changes, crowd } = check;
   if (!last && limited) return <SmallerCrowd />;
   if (!last) return <p className="text-sm text-muted">Run again to start a new comparison.</p>;
   return (
     <div className="text-sm tabular-nums">
-      <p>
-        <span className="font-medium">
-          {last.reached} of {crowd}
-        </span>{" "}
-        got there
-        {previous !== null && (
-          <span className="text-muted">
-            {" "}
-            · {previous} of {crowd} before
-          </span>
-        )}
+      <p className="font-medium">
+        {previous === null ? "Nothing to compare yet" : verdict(last.reached, previous, crowd)}
+      </p>
+      <p className="mt-1 text-muted">
+        {last.reached} of {crowd} got there
+        {previous !== null && ` · ${previous} of ${crowd} before`}
       </p>
       <div className="mt-1 text-muted">
         {limited ? (
           <SmallerCrowd id={last.id} />
         ) : changes ? (
           <>
-            {changes.new} new · {changes.still} still there · {changes.gone} not seen again
+            Problems: {changes.new} new · {changes.still} still there · {changes.gone} not seen
+            again
             {changes.uncertain > 0 && ` · ${changes.uncertain} unclear`}
           </>
         ) : (
