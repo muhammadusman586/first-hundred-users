@@ -83,7 +83,7 @@ export default async function Problems({
               href={to(v.id)}
               scroll={false}
               aria-current={v === view}
-              className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm text-muted transition-colors hover:text-ink focus-visible:-outline-offset-2 aria-[current=true]:bg-tint-strong aria-[current=true]:font-medium aria-[current=true]:text-ink max-sm:min-h-10"
+              className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm text-muted transition-colors hover:text-ink focus-visible:-outline-offset-2 aria-[current=true]:bg-tint-strong aria-[current=true]:font-medium aria-[current=true]:text-ink max-sm:min-h-11"
             >
               {v.label}
               <span className="font-mono text-xs tabular-nums">{found.filter(v.has).length}</span>
