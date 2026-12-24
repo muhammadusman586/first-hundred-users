@@ -1,5 +1,6 @@
 import { chromium, firefox, webkit, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { clearStill, holdWorker, releaseWorker, seedStill } from "./still-run";
 
 const app = process.env.UI_URL ?? "http://127.0.0.1:3053";
 const shop = process.env.UI_SHOP ?? "http://127.0.0.1:3061";
@@ -12,7 +13,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const types = { chromium, firefox, webkit };
 const names = Object.keys(types) as (keyof typeof types)[];
 const browsers = new Map<string, Browser>();
-const live = new Map<string, Reach[] | string>();
+const still = { five: "", crowd: "" };
 const ids: string[] = [];
 let later = "";
 
@@ -52,6 +53,20 @@ const phone = async (browser: Browser) => {
   });
   await context.addInitScript(() => localStorage.setItem("theme", "dark"));
   return context;
+};
+
+const settled = async (page: Page, id: string, seats: number) => {
+  await page.goto(`${app}/run/${id}`);
+  const avatars = page.locator("[data-seat] a");
+  await expect.poll(() => avatars.count(), { timeout: 20000 }).toBe(seats);
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState === "finished" || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+  return avatars;
 };
 
 const reach = (target: Locator): Promise<Reach> =>
@@ -121,27 +136,17 @@ beforeAll(async () => {
   expect(again.status).toBe(201);
   later = (await again.json()).id;
   ids.push(later);
-  await Promise.all(
-    [...browsers].map(async ([name, browser]) => {
-      const context = await phone(browser);
-      try {
-        const page = await context.newPage();
-        await page.goto(`${app}/run/${later}`);
-        const avatars = page.locator("[data-seat] a");
-        await avatars.first().waitFor({ timeout: 25000 });
-        await sleep(500);
-        live.set(name, await reaches(page, avatars));
-      } catch (error) {
-        live.set(name, String(error));
-      } finally {
-        await context.close();
-      }
-    }),
-  );
   await finished(later);
+  await holdWorker();
+  still.five = await seedStill(5);
+  still.crowd = await seedStill(25);
 }, 400000);
 
 afterAll(async () => {
+  if (login) {
+    await clearStill([still.five, still.crowd].filter(Boolean));
+    await releaseWorker();
+  }
   for (const id of ids) await fetch(`${app}/api/runs/${id}`, { method: "DELETE" }).catch(() => {});
   await Promise.all([...browsers.values()].map((browser) => browser.close()));
 });
@@ -163,11 +168,48 @@ for (const name of names) {
       60000,
     );
 
-  test.skipIf(!login)(`${name}: live visitor links are tall enough to tap`, () => {
-    if (!browsers.has(name)) return;
-    const found = live.get(name);
-    expect(typeof found, String(found)).toBe("object");
-    judge(found as Reach[], 5);
+  check("the live visitor links of five visitors are tall enough to tap", async (page) => {
+    const found = await reaches(page, await settled(page, still.five, 5));
+    judge(found, 5);
+  });
+
+  check("25 visitors wrap onto rows that stay apart and keep their own taps", async (page) => {
+    const avatars = await settled(page, still.crowd, 25);
+    const found = await reaches(page, avatars);
+    judge(found, 25);
+    const pitch = await page.locator("ol > li > ul").evaluateAll((lists) =>
+      lists.map((list) => {
+        const tops = [
+          ...new Set([...list.querySelectorAll("a")].map((a) => a.getBoundingClientRect().top)),
+        ].sort((x, y) => x - y);
+        return tops.slice(1).map((top, i) => top - tops[i]);
+      }),
+    );
+    const gaps = pitch.flat();
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(44);
+  });
+
+  check(
+    "the visitor filter tabs and Show all pages are tall enough on a still page",
+    async (page) => {
+      await settled(page, still.crowd, 25);
+      const tabs = page.getByRole("group", { name: "Show" }).getByRole("button");
+      expect(await tabs.count()).toBe(4);
+      for (const found of await reaches(page, tabs)) judge([found]);
+      const more = page.getByRole("button", { name: /^Show all \d+ pages$/ });
+      judge(await reaches(page, more), 1);
+      await tabs.nth(2).tap();
+      expect(await tabs.nth(2).getAttribute("aria-pressed")).toBe("true");
+      await more.tap();
+      await page.getByRole("button", { name: "Show fewer" }).waitFor();
+    },
+  );
+
+  check("the cards of visitors are tall enough on a still page", async (page) => {
+    await settled(page, still.crowd, 25);
+    const cards = page.locator('li > a[href*="/visitor/"]:has(span.truncate)');
+    judge(await reaches(page, cards), 25);
   });
 
   check("the overview stat links open from anywhere on the card", async (page) => {
