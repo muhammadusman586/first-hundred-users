@@ -1,4 +1,5 @@
 "use client";
+import { outcome, outcomes } from "@/lib/outcomes";
 import Link from "next/link";
 import { useState } from "react";
 import type { Seat } from "@/lib/views";
@@ -8,9 +9,11 @@ import { Tabs } from "./Tabs";
 import { doing, limitsOf } from "./words";
 
 const groups = [
-  { id: "all", label: "All", of: ["waiting", "visiting", "reached", "left", "failed", "stopped"] },
+  { id: "all", label: "All", of: Object.keys(outcomes) },
   { id: "inside", label: "Inside", of: ["visiting"] },
   { id: "left", label: "Gave up", of: ["left"] },
+  { id: "ready", label: outcomes.ready, of: ["ready"] },
+  { id: "completed", label: outcomes.completed, of: ["completed"] },
   { id: "reached", label: "Got there", of: ["reached"] },
   { id: "cut", label: "Cut short", of: ["failed", "stopped"] },
 ];
@@ -19,10 +22,10 @@ export function Visitors({ seats, runId }: { seats: Seat[]; runId: string }) {
   const [tab, setTab] = useState("all");
   const [over, setOver] = useState<string>();
   const tabs = groups
-    .map((g) => ({ ...g, count: seats.filter((s) => g.of.includes(s.status)).length }))
+    .map((g) => ({ ...g, count: seats.filter((s) => g.of.includes(outcome(s))).length }))
     .filter((g) => g.count > 0);
   const now = tabs.find((t) => t.id === tab) ?? tabs[0];
-  const shown = seats.filter((s) => now.of.includes(s.status));
+  const shown = seats.filter((s) => now.of.includes(outcome(s)));
   const one =
     shown.find((s) => s.id === over) ?? shown.find((s) => s.ending || s.thought) ?? shown[0];
   return (
@@ -42,7 +45,7 @@ export function Visitors({ seats, runId }: { seats: Seat[]; runId: string }) {
               href={`/run/${runId}/visitor/${s.id}`}
               onMouseEnter={() => setOver(s.id)}
               onFocus={() => setOver(s.id)}
-              aria-label={`${s.persona.name}, ${s.persona.age}: ${doing[s.status]}`}
+              aria-label={`${s.persona.name}, ${s.persona.age}: ${doing(s)}`}
               className="group flex flex-col items-center gap-1.5 rounded-lg py-2 text-xs text-muted transition-colors hover:bg-tint-strong hover:text-ink"
             >
               <span className="flex transition-[translate] duration-200 ease-out group-hover:-translate-y-0.5">
@@ -71,6 +74,7 @@ export function Visitors({ seats, runId }: { seats: Seat[]; runId: string }) {
               ))}
             </div>
             <p className="mt-2 line-clamp-2 max-w-3xl text-sm text-muted">
+              {one.goal_outcome && <strong>{doing(one)} · </strong>}
               {one.ending ?? one.thought ?? "Not inside yet"}
             </p>
           </div>

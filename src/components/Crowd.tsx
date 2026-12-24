@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { breakdown } from "@/lib/outcomes";
 import { successRule } from "@/lib/policy";
 import type { Seat, Snapshot } from "@/lib/views";
 import { Avatar } from "./Avatar";
@@ -262,6 +263,11 @@ export function Crowd({ first }: { first: Snapshot }) {
             icon={Flag}
             tone="green"
             label="Got there"
+            note={
+              reached ? (
+                <span className="whitespace-pre-line">{breakdown(seats, "\n")}</span>
+              ) : undefined
+            }
             value={reached}
             of={run.crowd}
           >

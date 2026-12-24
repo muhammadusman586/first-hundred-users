@@ -1,3 +1,4 @@
+import { breakdown, outcome, outcomes } from "@/lib/outcomes";
 import Link from "next/link";
 import { successRule } from "@/lib/policy";
 import type { comparison } from "@/lib/compare";
@@ -9,14 +10,6 @@ import { button, Card, Empty, IconTile, Meter, PageHeader } from "./ui";
 import { pageName } from "./words";
 
 type Result = NonNullable<Awaited<ReturnType<typeof comparison>>>;
-const labels = {
-  reached: "Got there",
-  left: "Gave up",
-  failed: "Failed",
-  stopped: "Stopped",
-  visiting: "Visiting",
-  waiting: "Waiting",
-};
 
 const sections = [
   ["still", Equal, "amber", "Still there", "Both visits show signs of the same problem."],
@@ -46,6 +39,7 @@ const sections = [
 
 function Score({ label, data }: { label: string; data: Snapshot }) {
   const reached = data.seats.filter((s) => s.status === "reached").length;
+  const detail = breakdown(data.seats);
   const finished = reached + data.seats.filter((s) => s.status === "left").length;
   return (
     <div className="min-w-0 p-5 sm:p-6">
@@ -62,16 +56,17 @@ function Score({ label, data }: { label: string; data: Snapshot }) {
         </span>
         <span className="text-muted">of {finished} got there</span>
       </p>
+      {detail && <p className="mt-1 text-sm text-ink-2">{detail}</p>}
       {finished < data.run.crowd && (
         <p className="mt-1 text-sm text-ok">{data.run.crowd - finished} unfinished and excluded</p>
       )}
       <Meter className="mt-4 h-2" max={finished} parts={[{ value: reached, mood: "good" }]} />
       <ul className="mt-5 flex flex-wrap gap-1.5">
         {data.seats.slice(0, 25).map((s) => (
-          <li key={s.id} title={`${s.persona.name}: ${labels[s.status]}`}>
+          <li key={s.id} title={`${s.persona.name}: ${outcomes[outcome(s)]}`}>
             <Avatar persona={s.persona} status={s.status} size={34} />
             <span className="sr-only">
-              {s.persona.name}: {labels[s.status]}
+              {s.persona.name}: {outcomes[outcome(s)]}
             </span>
           </li>
         ))}
@@ -126,7 +121,7 @@ function Outcome({ seat, id, label }: { seat: Seat; id: string; label: string })
   const text = (
     <>
       <span className="sr-only">{label} </span>
-      {labels[seat.status]}
+      {outcomes[outcome(seat)]}
     </>
   );
   return seat.steps ? (
@@ -177,9 +172,9 @@ export function Comparison({ before, after, groups, changed }: Result) {
           {changed.length > 0 && (
             <ul className="mt-3 grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3">
               {changed.map(({ before: a, after: b }) => (
-                <li key={a.id} className="flex items-center gap-3 py-2 text-sm">
+                <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                   <Avatar persona={b.persona} status={b.status} size={32} />
-                  <span className="min-w-0 flex-1 truncate font-medium">{b.persona.name}</span>
+                  <span className="min-w-20 flex-1 truncate font-medium">{b.persona.name}</span>
                   <span className="flex shrink-0 items-center gap-2">
                     <span className="text-muted">
                       <Outcome seat={a} id={before.run.id} label="Before" />
