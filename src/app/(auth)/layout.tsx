@@ -1,4 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
+import { clerkVariables } from "@/components/clerkLook";
 import { Logo } from "@/components/landing/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -30,20 +31,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         },
       }}
       appearance={{
-        variables: {
-          colorBackground: "var(--card)",
-          colorForeground: "var(--ink)",
-          colorMutedForeground: "var(--muted)",
-          colorInput: "var(--bg)",
-          colorInputForeground: "var(--ink)",
-          colorPrimary: "var(--press)",
-          colorPrimaryForeground: "var(--press-ink)",
-          colorDanger: "var(--bad)",
-          colorRing: "var(--brand)",
-          colorBorder: "var(--line)",
-          fontFamily: "var(--font-geist),sans-serif",
-          borderRadius: "0.5rem",
-        },
+        variables: clerkVariables,
         elements: {
           rootBox: "w-full!",
           cardBox: "w-full! border! border-line! shadow-sm!",

@@ -1,4 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
+import { profileLook, profileWords } from "./clerkLook";
 import { AccountMenu } from "./AccountMenu";
 import { localTestAccount, requireAccount } from "@/lib/account";
 import { Plus } from "lucide-react";
@@ -65,7 +66,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return localTestAccount() ? (
     content
   ) : (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
+    <ClerkProvider
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
+      afterSignOutUrl="/"
+      appearance={profileLook}
+      localization={profileWords}
+    >
       {content}
     </ClerkProvider>
   );
