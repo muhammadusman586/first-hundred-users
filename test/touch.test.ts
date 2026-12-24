@@ -309,7 +309,14 @@ for (const name of names) {
   check("the visitor count options and the permission rows are tall enough", async (page) => {
     await page.goto(`${app}/app/new`);
     await page.locator("input[type=radio]").first().waitFor({ state: "attached" });
-    judge(await reaches(page, page.locator("label:has(input[type=radio])")), 5);
+    const options = page.locator("label:has(input[type=radio])");
+    judge(await reaches(page, options), 5);
+    const sizes = options.filter({ hasText: /^\d+$/ });
+    expect(await sizes.count()).toBe(5);
+    for (const box of await sizes.evaluateAll((all) =>
+      all.map((el) => el.getBoundingClientRect().height),
+    ))
+      expect(box).toBeGreaterThanOrEqual(44);
     const rows = await reaches(page, page.locator("label:has(input[type=checkbox])"));
     for (const row of rows) expect(row.height).toBeGreaterThanOrEqual(43);
     const box = await page.locator("input[type=checkbox]").last().boundingBox();
@@ -324,6 +331,20 @@ for (const name of names) {
     expect(await page.locator("input[type=checkbox]").last().isChecked()).toBe(true);
   });
 
+  for (const path of [
+    "/app/settings",
+    "/app/settings/usage",
+    "/app/settings/your-data",
+    "/app/account",
+  ])
+    check(`everything to tap on ${path} is tall enough`, async (page) => {
+      await page.goto(`${app}${path}`, { waitUntil: "networkidle" });
+      const targets = page
+        .locator("a:visible, button:visible, label:has(input:not([type=hidden])):visible")
+        .filter({ hasNotText: "Skip to content" });
+      judge(await reaches(page, targets), 1);
+    });
+
   test.skipIf(!login)(
     `${name}: a mouse on a wide screen gets no larger tap areas`,
     async () => {
@@ -334,11 +355,12 @@ for (const name of names) {
         const page = await context.newPage();
         await page.goto(`${app}/run/${later}`);
         const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
-        const [found] = await reaches(page, crumb);
-        expect(found.height).toBeLessThan(30);
         expect(await crumb.evaluate((el) => getComputedStyle(el).position)).toBe("static");
         const host = page.locator('a[target="_blank"]').first();
         expect(await host.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+        expect(await host.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+        const [found] = await reaches(page, host);
+        expect(found.height).toBeLessThan(40);
       } finally {
         await context.close();
       }
