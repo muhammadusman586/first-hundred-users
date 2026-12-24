@@ -70,8 +70,19 @@ const settled = async (page: Page, id: string, seats: number) => {
 };
 
 const reach = (target: Locator): Promise<Reach> =>
-  target.evaluate((el): Reach => {
+  target.evaluate(async (el): Promise<Reach> => {
     el.scrollIntoView({ block: "center", behavior: "instant" });
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    const end = performance.now() + 3000;
+    let before = "";
+    let same = 0;
+    while (same < 3 && performance.now() < end) {
+      await frame();
+      const rect = el.getBoundingClientRect();
+      const now = [rect.left, rect.top, rect.width, rect.height, scrollY].join();
+      same = rect.width * rect.height > 0 && now === before ? same + 1 : 0;
+      before = now;
+    }
     const box = el.getBoundingClientRect();
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
