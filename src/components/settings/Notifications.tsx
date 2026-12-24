@@ -1,30 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import { noticeState, notify, switchNotices, type NoticeState } from "../notices";
 import { button, Setting } from "../ui";
 
-type State = "loading" | "unsupported" | "blocked" | "off" | "on";
-const saved = "visit-notifications";
-
-function current(): State {
-  if (!("Notification" in window) || !isSecureContext) return "unsupported";
-  if (Notification.permission === "denied") return "blocked";
-  try {
-    return Notification.permission === "granted" && localStorage.getItem(saved) === "on"
-      ? "on"
-      : "off";
-  } catch {
-    return "off";
-  }
-}
-
-function notify(title: string, body: string) {
-  try {
-    new Notification(title, { body, tag: "visit" });
-    return true;
-  } catch {
-    return false;
-  }
-}
+type State = "loading" | NoticeState;
 
 const words: Record<State, string> = {
   loading: "Checking this browser…",
@@ -40,7 +19,7 @@ export function Notifications() {
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
-    const read = () => setState(current());
+    const read = () => setState(noticeState());
     read();
     addEventListener("focus", read);
     addEventListener("storage", read);
@@ -50,22 +29,20 @@ export function Notifications() {
     };
   }, []);
 
-  function keep(value: "on" | "off") {
-    try {
-      localStorage.setItem(saved, value);
-    } catch {}
-    setState(current());
+  function keep(on: boolean) {
+    switchNotices(on);
+    setState(noticeState());
   }
 
   async function flip() {
-    if (state === "on") return keep("off");
+    if (state === "on") return keep(false);
     setAsking(true);
     const answer = await Notification.requestPermission();
     setAsking(false);
-    if (answer !== "granted") return setState(current());
+    if (answer !== "granted") return setState(noticeState());
     if (!notify("Notifications are on", "We’ll tell you here when a visit finishes."))
       return setState("unsupported");
-    keep("on");
+    keep(true);
   }
 
   const usable = state === "on" || state === "off";
@@ -102,7 +79,10 @@ export function Notifications() {
         <button
           type="button"
           className={button.quiet + " mt-3 min-h-11"}
-          onClick={() => notify("Test notification", "This is how a finished visit will look.")}
+          onClick={() =>
+            notify("Test notification", "This is how a finished visit will look.") ||
+            setState("unsupported")
+          }
         >
           Send a test
         </button>

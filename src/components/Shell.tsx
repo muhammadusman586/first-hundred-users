@@ -11,6 +11,7 @@ import { Crumbs, Links, PhoneMenu } from "./dash/Nav";
 import { Logo } from "./landing/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { button } from "./ui";
+import { VisitNotice } from "./VisitNotice";
 
 async function Counted() {
   await connection();
@@ -18,6 +19,12 @@ async function Counted() {
   const all = await trips(owner);
   const found = await problems(owner, all);
   return <Links counts={{ visits: all.length, problems: found.length }} />;
+}
+
+async function Watched() {
+  await connection();
+  const all = await trips(await requireAccount());
+  return <VisitNotice visit={all.find((t) => ["visiting", "reading"].includes(t.status))?.id} />;
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -31,6 +38,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
   const content = (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <Suspense>
+        <Watched />
+      </Suspense>
       <aside className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-card p-4 max-lg:hidden">
         <Logo />
         {menu}
