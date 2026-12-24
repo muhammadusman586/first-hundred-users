@@ -5,6 +5,7 @@ import { guestsOf, share, type Problem, type Trip } from "@/lib/overview";
 import { Avatar } from "../Avatar";
 import { button, Card, Chip, Empty, Meter, type Mood } from "../ui";
 import { limits, pageName } from "../words";
+import { SiteChart } from "./SiteChart";
 
 export const states: Record<Trip["status"], { label: string; mood: Mood; live?: boolean }> = {
   visiting: { label: "Visiting now", mood: "brand", live: true },
@@ -40,89 +41,20 @@ export const NoVisits = () => (
 export function VisitChart({ trips }: { trips: Trip[] }) {
   const bars = trips
     .filter((t) => !t.single && t.reached + t.gaveUp > 0)
-    .slice(0, 12)
-    .reverse();
-  const mixed = new Set(bars.map((t) => t.site)).size > 1;
+    .map(({ id, site, reached, gaveUp, created_at }) => ({
+      id,
+      site,
+      reached,
+      gaveUp,
+      date: day.format(new Date(created_at)),
+    }));
   if (!bars.length)
     return (
       <p className="grid h-56 place-items-center text-sm text-muted">
         Finished visits will be charted here
       </p>
     );
-  return (
-    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3">
-      <div
-        aria-hidden
-        className="flex h-56 flex-col justify-between text-right font-mono text-xs leading-none text-muted tabular-nums"
-      >
-        <span>100%</span>
-        <span>50%</span>
-        <span>0%</span>
-      </div>
-      <div className="relative h-56">
-        <div aria-hidden className="absolute inset-0 flex flex-col justify-between">
-          {[0, 1, 2].map((n) => (
-            <span key={n} className="border-t border-dashed border-rail" />
-          ))}
-        </div>
-        <ul className="relative flex h-full items-end has-[a:hover]:[&>li:not(:hover)]:opacity-50 justify-around gap-1.5 sm:gap-3">
-          {bars.map((t, i) => {
-            const all = t.reached + t.gaveUp;
-            return (
-              <li
-                key={t.id}
-                className={`h-full max-w-14 min-w-0 flex-1 transition-opacity duration-200 ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}
-              >
-                <Link
-                  href={`/run/${t.id}`}
-                  aria-label={`${t.site}, ${day.format(new Date(t.created_at))}: ${t.reached} got there, ${t.gaveUp} gave up`}
-                  className="group relative flex h-full flex-col rounded-md"
-                >
-                  <span
-                    className="flex flex-1 animate-grow flex-col gap-0.5"
-                    style={{ animationDelay: `${i * 40}ms` }}
-                  >
-                    <span
-                      className="rounded-md bg-bad opacity-25 transition-opacity group-hover:opacity-45"
-                      style={{ flexGrow: t.gaveUp, flexBasis: 0 }}
-                    />
-                    {t.reached > 0 && (
-                      <span
-                        className="rounded-md bg-good"
-                        style={{ flexGrow: t.reached, flexBasis: 0 }}
-                      />
-                    )}
-                  </span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden origin-bottom -translate-x-1/2 scale-95 opacity-0 transition-[opacity,scale,display] transition-discrete duration-150 ease-out rounded-lg border border-line bg-card px-3 py-2 text-xs whitespace-nowrap shadow-card group-hover:block group-hover:scale-100 group-hover:opacity-100 group-focus-visible:block group-focus-visible:scale-100 group-focus-visible:opacity-100 starting:group-hover:scale-95 starting:group-hover:opacity-0">
-                    <span className="block font-medium">{t.site}</span>
-                    <span className="mt-0.5 block text-muted">
-                      {t.reached} of {all} got there
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <span />
-      <ul aria-hidden className="mt-2.5 flex justify-around gap-1.5 sm:gap-3">
-        {bars.map((t, i) => (
-          <li
-            key={t.id}
-            className={`max-w-14 min-w-0 flex-1 text-center text-xs text-muted ${i < bars.length - 6 ? "max-sm:hidden" : ""}`}
-          >
-            <span className="block font-mono text-ink-2 tabular-nums">
-              {t.reached}/{t.reached + t.gaveUp}
-            </span>
-            <span className="mt-0.5 block truncate">
-              {mixed ? t.site.replace(/^www\./, "") : day.format(new Date(t.created_at))}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <SiteChart bars={bars} />;
 }
 
 export const byLimit = (all: Trip[]) => {
