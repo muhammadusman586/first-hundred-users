@@ -237,11 +237,11 @@ test("the missed message check deletes only a person Clerk says is gone", async 
   await fill(other);
   const clerk = createServer((request, response) => {
     const id = request.url!.split("/").pop();
-    response.statusCode = id === other ? 200 : id === gone ? 404 : 500;
+    response.statusCode = id === gone ? 404 : id === "user_Broken" ? 500 : 200;
     response.setHeader("content-type", "application/json");
     response.end(
       JSON.stringify(
-        id === other
+        response.statusCode === 200
           ? {
               id,
               object: "user",
