@@ -19,12 +19,18 @@ export type Job = Visit & { run: OwnedRun };
 
 export async function claim(): Promise<Job | undefined> {
   const [found] = await rows<Visit>(`
+    with turns as (
+      select r.owner_id, max(v.started_at) as last_turn,
+        count(*) filter (where v.status = 'visiting' and v.lease_until > now()) as inside
+      from visits v join runs r on r.id = v.run_id
+      where r.status = 'visiting' group by r.owner_id
+    )
     update visits set status = 'visiting', attempts = attempts + 1, lease_until = now() + interval '${LEASE}', started_at = now()
     where id = (
-      select v.id from visits v join runs r on r.id = v.run_id
-      where r.owner_id is not null and r.status = 'visiting' and r.cost < r.budget
+      select v.id from visits v join runs r on r.id = v.run_id join turns t on t.owner_id = r.owner_id
+      where r.status = 'visiting' and r.cost < r.budget
         and ((v.status = 'waiting' and (v.lease_until is null or v.lease_until <= now())) or (v.status = 'visiting' and v.lease_until < now() and v.attempts < ${attempts}))
-      order by r.created_at, v.seat limit 1 for update of v skip locked
+      order by t.inside, t.last_turn nulls first, r.created_at, v.seat limit 1 for update of v skip locked
     ) returning *`);
   if (!found) return;
   await db().query("delete from steps where visit_id = $1", [found.id]);
