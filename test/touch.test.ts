@@ -112,6 +112,43 @@ const reaches = async (page: Page, target: Locator) => {
   return out;
 };
 
+const edges = async (page: Page, buttons: Locator) => {
+  const count = await buttons.count();
+  for (let i = 0; i < count; i++)
+    for (const side of ["top", "bottom"] as const) {
+      const neighbour = buttons.nth((i + 1) % count);
+      await neighbour.tap();
+      await expect.poll(() => neighbour.getAttribute("aria-pressed")).toBe("true");
+      expect(await buttons.nth(i).getAttribute("aria-pressed"), `tab ${i + 1} before`).toBe(
+        "false",
+      );
+      const at = await buttons.nth(i).evaluate(async (el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        let before = "";
+        let same = 0;
+        while (same < 3) {
+          await new Promise((done) => requestAnimationFrame(done));
+          const rect = el.getBoundingClientRect();
+          const now = [rect.left, rect.top, rect.width, rect.height].join();
+          same = now === before ? same + 1 : 0;
+          before = now;
+        }
+        const rect = el.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom };
+      });
+      expect(
+        at.bottom - at.top,
+        `tab ${i + 1} is ${at.bottom - at.top} px tall`,
+      ).toBeGreaterThanOrEqual(44);
+      await page.touchscreen.tap(at.x, side === "top" ? at.top + 3 : at.bottom - 3);
+      await expect
+        .poll(() => buttons.nth(i).getAttribute("aria-pressed"), {
+          message: `${side} edge of tab ${i + 1}`,
+        })
+        .toBe("true");
+    }
+};
+
 const judge = (found: Reach[], least = 1) => {
   expect(found.length).toBeGreaterThanOrEqual(least);
   for (const r of found) {
@@ -207,7 +244,7 @@ for (const name of names) {
       await settled(page, still.crowd, 25);
       const tabs = page.getByRole("group", { name: "Show" }).getByRole("button");
       expect(await tabs.count()).toBe(4);
-      for (const found of await reaches(page, tabs)) judge([found]);
+      await edges(page, tabs);
       const more = page.getByRole("button", { name: /^Show all \d+ pages$/ });
       judge(await reaches(page, more), 1);
       await tabs.nth(2).tap();
