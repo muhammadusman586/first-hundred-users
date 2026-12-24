@@ -70,19 +70,27 @@ export async function repeatRun(
   return run;
 }
 
-export async function stopRun(owner: string, id: string) {
+export async function stopRun(owner: string, id: string, reading = false) {
   const client = await db().connect();
   try {
     await client.query("begin");
     const {
       rows: [run],
     } = await client.query<Run>(
-      "select * from runs where id = $1 and owner_id = $2 and status = 'visiting' for update",
-      [id, owner],
+      "select * from runs where id = $1 and owner_id = $2 and (status = 'visiting' or ($3 and status = 'reading')) for update",
+      [id, owner, reading],
     );
     if (!run) {
       await client.query("rollback");
       return false;
+    }
+    if (run.status === "reading") {
+      await client.query(
+        "update runs set status = 'stopped', problem = $2, finished_at = now(), lease_until = null where id = $1",
+        [id, "Stopped before the notes were summed up. The visitor replays are saved."],
+      );
+      await client.query("commit");
+      return true;
     }
     await client.query(
       "update visits set status = 'stopped', lease_until = null where run_id = $1 and status in ('waiting', 'visiting')",
