@@ -1,7 +1,7 @@
 import { request as http, type IncomingMessage } from "node:http";
 import { request as https } from "node:https";
 import { isIP } from "node:net";
-import { isPrivate, publicAddress } from "./guard";
+import { isPrivate, openPort, publicAddress } from "./guard";
 import { problem } from "./http";
 
 export async function pinnedAddress(url: URL, timeout = 2500) {
@@ -67,6 +67,11 @@ export async function redirectProblem(start: URL, firstAddress: string) {
     if (!next || !["https:", "http:"].includes(next.protocol) || next.username || next.password)
       return problem(
         "This address redirects to an unsupported address. Enter a public web page.",
+        400,
+      );
+    if (!openPort(next))
+      return problem(
+        `This address redirects to port ${next.port}. Visitors can only use the normal web ports, 80 and 443.`,
         400,
       );
     const target = await pinnedAddress(next, Math.max(1, deadline - Date.now()));
