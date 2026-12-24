@@ -1,3 +1,5 @@
+import { crowdLimit } from "@/lib/visitLimits";
+import { firstCrowd } from "@/lib/policy";
 import { ReleaseChecks } from "@/components/ReleaseChecks";
 import { releaseChecks } from "@/lib/releaseChecks";
 import { requireAccount } from "@/lib/account";
@@ -33,7 +35,8 @@ export default async function Overview({
     searchParams,
   ]);
   const checks = site ? saved.filter((c) => siteOf(c.url) === site) : saved;
-  const panel = <ReleaseChecks checks={checks} />;
+  const most = checks.some((c) => c.crowd > firstCrowd) ? await crowdLimit(owner) : undefined;
+  const panel = <ReleaseChecks checks={checks} most={most} />;
   const filter = (
     <SiteFilter
       sites={[...new Set([...sites(everything), ...saved.map((c) => siteOf(c.url))])]}

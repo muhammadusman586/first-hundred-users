@@ -1,6 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import Overview from "@/app/app/page";
+import RunPage from "@/app/run/[id]/page";
+import { saveCheck } from "@/lib/releaseChecks";
 import NewVisit from "@/app/app/new/page";
 import { POST as create } from "@/app/api/runs/route";
 import { POST as again } from "@/app/api/runs/[id]/again/route";
@@ -35,7 +38,7 @@ async function form() {
   return { closed, told: html.includes(sentence) };
 }
 async function clear() {
-  for (const table of ["runs", "deleted_visit_usage", "api_keys"])
+  for (const table of ["runs", "deleted_visit_usage", "api_keys", "release_checks"])
     await db().query(`delete from ${table} where owner_id = any($1)`, [[owner, other]]);
 }
 
@@ -112,4 +115,25 @@ test("New visit explains the limit before sending, and says nothing once it is l
   await past("done");
   await past("done");
   expect(await form()).toEqual({ closed: [], told: false });
+});
+
+test("both repeat actions explain the limit before clicking and unlock after the next report", async () => {
+  const id = await past("done", 25);
+  expect((await saveCheck(owner, id)).status).toBe(201);
+  const report = async () => renderToStaticMarkup(await RunPage(context(id)));
+  const overview = async () =>
+    renderToStaticMarkup(await Overview({ searchParams: Promise.resolve({}) }));
+  for (const page of [report, overview]) {
+    const html = await page();
+    expect(html).toContain(sentence);
+    expect(html).toContain("/app/new?restart=" + id);
+  }
+  expect(await report()).not.toContain("Visit again</button>");
+  const runAgain = async () =>
+    (await overview()).match(/<button[^>]*>(?:(?!<button).)*?Run again<\/button>/s)?.[0];
+  expect(await runAgain()).toContain('disabled=""');
+  await past("done");
+  expect(await report()).toContain("Visit again</button>");
+  expect(await overview()).not.toContain(sentence);
+  expect(await runAgain()).not.toContain('disabled=""');
 });

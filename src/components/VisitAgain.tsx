@@ -1,4 +1,5 @@
 "use client";
+import { firstCrowdNote } from "@/lib/policy";
 import { visitMessage } from "@/lib/visitMessage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,21 @@ function SaveCheck({ run }: { run: Run }) {
   );
 }
 
-export function VisitAgain({ run }: { run: Run }) {
+export function SmallerCrowd({ id }: { id?: string }) {
+  return (
+    <p className="text-sm text-ink-2">
+      {firstCrowdNote}{" "}
+      <Link
+        className="underline underline-offset-4"
+        href={id ? "/app/new?restart=" + id : "/app/new"}
+      >
+        Start a smaller visit
+      </Link>
+    </p>
+  );
+}
+
+export function VisitAgain({ run, limited }: { run: Run; limited?: boolean }) {
   const { busy, repeat, step, error } = useRepeat(run.id);
   return (
     <div
@@ -98,10 +113,14 @@ export function VisitAgain({ run }: { run: Run }) {
           Compare visits
         </Link>
       )}
-      <button onClick={repeat} disabled={busy} className={button.primary}>
-        <RotateCcw size={16} aria-hidden />
-        {busy ? "Sending…" : "Visit again"}
-      </button>
+      {limited ? (
+        <SmallerCrowd id={run.id} />
+      ) : (
+        <button onClick={repeat} disabled={busy} className={button.primary}>
+          <RotateCcw size={16} aria-hidden />
+          {busy ? "Sending…" : "Visit again"}
+        </button>
+      )}
       {step}
       {error && (
         <p role="alert" className="min-w-0 basis-full wrap-anywhere text-sm text-bad">
