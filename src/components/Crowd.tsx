@@ -49,7 +49,7 @@ const moods = {
   failed: "bad",
 } as const;
 
-export function Crowd({ first }: { first: Snapshot }) {
+export function Crowd({ first, limited: crowdLimited }: { first: Snapshot; limited?: boolean }) {
   const {
     data: { run, seats, pages, issues, pair, away },
     live,
@@ -359,7 +359,7 @@ export function Crowd({ first }: { first: Snapshot }) {
           />
         </div>
       )}
-      {run.status === "done" && !single && <VisitAgain run={run} />}
+      {run.status === "done" && !single && <VisitAgain run={run} limited={crowdLimited} />}
 
       <div className="stagger mt-5 grid gap-5">
         {active && <LiveWall seats={seats} runId={run.id} />}

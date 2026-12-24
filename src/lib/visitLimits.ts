@@ -1,8 +1,15 @@
 import type { PoolClient } from "pg";
-import { db, rows } from "./db";
+import { db, rows, withAdvisoryLock } from "./db";
 import { practiceSite } from "./guard";
 import { problem } from "./http";
-import { dailyStarts, maxDailyCents, siteStarts } from "./policy";
+import {
+  dailyStarts,
+  firstCrowd,
+  firstCrowdNote,
+  maxDailyCents,
+  provenVisits,
+  siteStarts,
+} from "./policy";
 import { wakeWorkers } from "./wake";
 
 export async function dailyLimit(owner: string) {
@@ -13,21 +20,18 @@ export async function dailyLimit(owner: string) {
   return row?.daily_cents ?? maxDailyCents;
 }
 
-export async function withOwnerLock<T>(owner: string, work: (client: PoolClient) => Promise<T>) {
-  const client = await db().connect();
-  try {
-    await client.query("begin");
-    await client.query("select pg_advisory_xact_lock(hashtextextended($1,0))", [owner]);
-    const result = await work(client);
-    await client.query("commit");
-    return result;
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
-  }
+export async function crowdLimit(owner: string, client: Pick<PoolClient, "query"> = db()) {
+  const {
+    rows: [{ finished }],
+  } = await client.query<{ finished: number }>(
+    `select ((select count(*) from runs where owner_id=$1 and status='done')
+      + (select count(*) from deleted_visit_usage where owner_id=$1 and finished))::int as finished`,
+    [owner],
+  );
+  return finished < provenVisits ? firstCrowd : undefined;
 }
+
+export const withOwnerLock = withAdvisoryLock;
 
 function limited(error: string, date: Date) {
   const retryAt = new Date(Math.ceil(date.getTime() / 60000) * 60000).toISOString();
@@ -50,17 +54,18 @@ async function siteReset(client: PoolClient, site: string) {
 export async function startVisit(
   owner: string,
   url: URL,
-  budget: number,
+  { crowd, budget }: { crowd: number; budget: number },
   create: (client: PoolClient) => Promise<{ id: string } | undefined>,
 ) {
   const response = await withOwnerLock(owner, async (client) => {
     await client.query(
-      "delete from deleted_visit_usage where owner_id=$1 and created_at <= statement_timestamp() - interval '24 hours'",
+      "delete from deleted_visit_usage where owner_id=$1 and not finished and created_at <= statement_timestamp() - interval '24 hours'",
       [owner],
     );
     const {
       rows: [usage],
     } = await client.query<{
+      closed: boolean;
       active: boolean;
       daily_cents: number;
       count_reset: Date | null;
@@ -81,18 +86,22 @@ export async function startVisit(
       ), settings as (
         select coalesce((select daily_cents from visit_limits where owner_id=$1), $2::integer) as daily_cents
       )
-      select exists(select 1 from runs where owner_id=$1 and status in ('visiting','reading')) as active,
+      select exists(select 1 from closed_accounts where owner_id=$1) as closed,
+        exists(select 1 from runs where owner_id=$1 and status in ('visiting','reading')) as active,
         daily_cents,
         (select max(expires) from usage where starts >= $3) as count_reset,
         (select max(expires) from usage where (spent + $4::numeric)*100 > daily_cents) as spend_reset
       from settings`,
       [owner, maxDailyCents, dailyStarts, budget],
     );
+    if (usage.closed) return problem("This account has been closed.", 403);
     if (usage.active)
       return problem(
         "You can run one visit at a time. Start again when your current visit and its report are finished.",
         429,
       );
+    const most = await crowdLimit(owner, client);
+    if (most && crowd > most) return problem(firstCrowdNote, 429);
     if (!usage.daily_cents)
       return problem(
         "Your $0 spending limit pauses new visits. Raise it in Settings to start again.",

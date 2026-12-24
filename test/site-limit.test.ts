@@ -97,13 +97,15 @@ test("people starting together cannot pass the limit", async () => {
   const held = new Promise<void>((done) => (release = done));
   let entered = () => {};
   const inside = new Promise<void>((done) => (entered = done));
-  const first = startVisit(people[0], url, 1, async (client) => {
+  const first = startVisit(people[0], url, { crowd: 5, budget: 1 }, async (client) => {
     entered();
     await held;
     return startRun(people[0], input, client);
   });
   await inside;
-  const second = startVisit(people[1], url, 1, (client) => startRun(people[1], input, client));
+  const second = startVisit(people[1], url, { crowd: 5, budget: 1 }, (client) =>
+    startRun(people[1], input, client),
+  );
   await Promise.race([second, new Promise((done) => setTimeout(done, 500))]);
   release();
   expect((await first).status).toBe(201);

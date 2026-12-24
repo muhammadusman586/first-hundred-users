@@ -27,7 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return problem("Add your OpenAI API key in Settings before starting a visit.", 409);
   const denied = await requireProof(owner, url);
   if (denied) return denied;
-  return startVisit(owner, url, original.budget, (client) =>
+  return startVisit(owner, url, original, (client) =>
     saved ? repeatCheck(owner, id, client) : repeatRun(owner, id, client),
   );
 }

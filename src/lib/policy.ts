@@ -13,3 +13,7 @@ export const shotDays = 14;
 export const dailyStarts = 10;
 export const siteStarts = 20;
 export const maxDailyCents = 1500;
+
+export const firstCrowd = 10;
+export const provenVisits = 2;
+export const firstCrowdNote = `Until you have ${provenVisits} finished visits, you can send up to ${firstCrowd} visitors at a time.`;

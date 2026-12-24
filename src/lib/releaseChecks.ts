@@ -60,8 +60,8 @@ export function removeCheck(owner: string, id: string) {
 
 export async function getCheck(owner: string, id: string) {
   return (
-    await rows<Pick<Settings, "url" | "budget">>(
-      "select url, budget from release_checks where id = $1 and owner_id = $2",
+    await rows<Pick<Settings, "url" | "crowd" | "budget">>(
+      "select url, crowd, budget from release_checks where id = $1 and owner_id = $2",
       [id, owner],
     )
   )[0];

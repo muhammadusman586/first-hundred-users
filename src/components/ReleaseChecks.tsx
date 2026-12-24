@@ -6,10 +6,11 @@ import { useState } from "react";
 import type { ReleaseCheck } from "@/lib/releaseChecks";
 import { button, Card } from "./ui";
 import { useConfirm } from "./useConfirm";
-import { useRepeat } from "./VisitAgain";
+import { SmallerCrowd, useRepeat } from "./VisitAgain";
 
-function Results({ check }: { check: ReleaseCheck }) {
+function Results({ check, limited }: { check: ReleaseCheck; limited: boolean }) {
   const { last, previous, changes, crowd } = check;
+  if (!last && limited) return <SmallerCrowd />;
   if (!last) return <p className="text-sm text-muted">Run again to start a new comparison.</p>;
   return (
     <div className="text-sm tabular-nums">
@@ -25,8 +26,10 @@ function Results({ check }: { check: ReleaseCheck }) {
           </span>
         )}
       </p>
-      <p className="mt-1 text-muted">
-        {changes ? (
+      <div className="mt-1 text-muted">
+        {limited ? (
+          <SmallerCrowd id={last.id} />
+        ) : changes ? (
           <>
             {changes.new} new · {changes.still} still there · {changes.gone} not seen again
             {changes.uncertain > 0 && ` · ${changes.uncertain} unclear`}
@@ -34,12 +37,12 @@ function Results({ check }: { check: ReleaseCheck }) {
         ) : (
           "Run again to compare visits."
         )}
-      </p>
+      </div>
     </div>
   );
 }
 
-function CheckRow({ check }: { check: ReleaseCheck }) {
+function CheckRow({ check, limited }: { check: ReleaseCheck; limited: boolean }) {
   const { last, id } = check;
   const router = useRouter();
   const [removing, setRemoving] = useState(false);
@@ -84,7 +87,7 @@ function CheckRow({ check }: { check: ReleaseCheck }) {
           </Link>
         )}
       </div>
-      <Results check={check} />
+      <Results check={check} limited={limited} />
       <div className="grid gap-2 lg:justify-items-end">
         {confirm.asking ? (
           <>
@@ -114,7 +117,7 @@ function CheckRow({ check }: { check: ReleaseCheck }) {
               <button
                 className={button.primary + " px-3"}
                 type="button"
-                disabled={again.busy}
+                disabled={limited || again.busy}
                 onClick={again.repeat}
               >
                 <RotateCcw size={15} className="hidden sm:block" aria-hidden />
@@ -152,7 +155,7 @@ function CheckRow({ check }: { check: ReleaseCheck }) {
   );
 }
 
-export function ReleaseChecks({ checks }: { checks: ReleaseCheck[] }) {
+export function ReleaseChecks({ checks, most }: { checks: ReleaseCheck[]; most?: number }) {
   const heading = (
     <h2 className="font-semibold tracking-tight" id="release-title">
       Release checks
@@ -175,7 +178,11 @@ export function ReleaseChecks({ checks }: { checks: ReleaseCheck[] }) {
           </div>
           <ul className="divide-y divide-line">
             {checks.map((check) => (
-              <CheckRow key={check.id} check={check} />
+              <CheckRow
+                key={check.id}
+                check={check}
+                limited={most !== undefined && check.crowd > most}
+              />
             ))}
           </ul>
         </Card>
