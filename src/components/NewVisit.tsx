@@ -2,13 +2,21 @@
 import { visitMessage } from "@/lib/visitMessage";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { firstCrowdNote, shotDays, visitBudget, successRule } from "@/lib/policy";
+import { firstCrowdNote, shotDays, visitBudget } from "@/lib/policy";
 import { makeCrowd } from "@/lib/personas";
 import { Avatar } from "./Avatar";
 import { useSiteProof } from "./SiteProofStep";
-import { button, Card, IconTile, type Tone } from "./ui";
+import { button, Card, IconTile, Skeleton, type Tone } from "./ui";
 import { limits, people } from "./words";
+
+const ideas = [
+  "Find out what it costs",
+  "Work out what this website offers",
+  "Find a way to get help",
+  "Create an account",
+];
 
 const sizes = [5, 10, 25, 50, 100] as const;
 const shown: [string, Tone][] = [
@@ -46,6 +54,8 @@ export function NewVisit({
   const [restored, setRestored] = useState(prefilled);
   const [size, setSize] = useState<number>(5);
   const [draft, setDraft] = useState({ url, goal, maySubmit: false, allowed: false });
+  const [typed, setTyped] = useState<string>();
+  const wish = typed ?? draft.goal ?? "";
   useEffect(() => {
     if (prefilled) return;
     try {
@@ -82,6 +92,11 @@ export function NewVisit({
       );
       return false;
     }
+  }
+
+  function suggest(idea: string) {
+    flushSync(() => setTyped(idea));
+    saveDraft();
   }
 
   function settings() {
@@ -159,7 +174,17 @@ export function NewVisit({
     }
   }
 
-  if (!restored) return <p role="status">Restoring your visit…</p>;
+  if (!restored)
+    return (
+      <div
+        role="status"
+        aria-label="Loading"
+        className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]"
+      >
+        <Skeleton className="h-[38rem] rounded-xl" />
+        <Skeleton className="h-96 rounded-xl max-lg:hidden" />
+      </div>
+    );
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
       <Card className="p-5 sm:p-6">
@@ -180,19 +205,36 @@ export function NewVisit({
               className={field}
             />
           </label>
-          <label className="text-sm font-medium">
-            What should visitors try to do?
-            <textarea
-              name="goal"
-              required
-              minLength={5}
-              maxLength={300}
-              rows={2}
-              defaultValue={draft.goal}
-              placeholder="Find out what it costs and start a free trial"
-              className={`${field} block resize-none`}
-            />
-          </label>
+          <div>
+            <label className="text-sm font-medium">
+              What should visitors try to do?
+              <textarea
+                name="goal"
+                required
+                minLength={5}
+                maxLength={300}
+                rows={2}
+                value={wish}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder="Find out what it costs and start a free trial"
+                className={`${field} block resize-none`}
+              />
+            </label>
+            <div role="group" aria-label="Example goals" className="mt-2.5 flex flex-wrap gap-2">
+              {ideas.map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  aria-pressed={wish === idea}
+                  disabled={wish.trim() !== "" && !ideas.includes(wish)}
+                  onClick={() => suggest(idea)}
+                  className="min-h-8 rounded-lg border border-line px-2.5 text-sm text-muted transition-colors enabled:hover:border-rail enabled:hover:bg-tint enabled:hover:text-ink disabled:opacity-50 aria-pressed:border-field aria-pressed:text-ink max-sm:min-h-11"
+                >
+                  {idea}
+                </button>
+              ))}
+            </div>
+          </div>
           <fieldset aria-describedby={most < 100 ? "first-crowd" : undefined}>
             <legend className="text-sm font-medium">How many visitors?</legend>
             <div className="mt-2 grid grid-cols-5 gap-0.5 rounded-lg border border-field bg-tint p-0.5 *:has-disabled:pointer-events-none *:has-disabled:opacity-40">
@@ -235,8 +277,8 @@ export function NewVisit({
               <span>
                 Let them send forms with made-up details
                 <span className="block text-muted">
-                  With sending off, visitors can still follow links and search. Use a test site for
-                  sensitive actions. {successRule(false)}
+                  Off: they stop before the final send, and being ready to send counts as getting
+                  there. On: use a test site for payments and other sensitive actions.
                 </span>
               </span>
             </label>
@@ -296,7 +338,7 @@ export function NewVisit({
           )}
         </form>
       </Card>
-      <Card aria-labelledby="crowd" className="p-5 sm:p-6">
+      <Card aria-labelledby="crowd" className="p-5 sm:p-6 lg:sticky lg:top-20">
         <h2 id="crowd" className="text-lg font-semibold tracking-tight">
           Who you are sending
         </h2>
