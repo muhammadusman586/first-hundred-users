@@ -89,6 +89,7 @@ test("simultaneous clears preserve usage, active visits, release checks and othe
     starts: 5,
     startLimit: 10,
     spent: 1.25,
+    held: 3.5,
     spendingLimit: 2.5,
     month: { visits: 5, visitors: 25, cost: 1.25 },
   });
@@ -101,10 +102,7 @@ test("simultaneous clears preserve usage, active visits, release checks and othe
       ).json()
     ).deleted;
   expect((await Promise.all([clear(), clear()])).sort()).toEqual([0, 3]);
-  expect(await settingsUsage(owner)).toEqual({
-    ...before,
-    month: { visits: 2, visitors: 10, cost: 0.5 },
-  });
+  expect(await settingsUsage(owner)).toEqual(before);
   expect(await rows("select status from runs where owner_id=$1 order by status", [owner])).toEqual([
     { status: "reading" },
     { status: "visiting" },

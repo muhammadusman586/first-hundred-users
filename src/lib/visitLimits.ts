@@ -57,6 +57,7 @@ async function rollingUsage(owner: string, budget: number, client: Pick<PoolClie
   } = await client.query<{
     starts: number;
     spent: number;
+    held: number;
     next_start: Date | null;
     next_spend: Date | null;
     closed: boolean;
@@ -66,7 +67,10 @@ async function rollingUsage(owner: string, budget: number, client: Pick<PoolClie
     spend_reset: Date | null;
   }>(
     `
-      with recent as (
+      with active as (
+        select greatest(budget-cost,0) as held from runs
+        where owner_id=$1 and status in ('visiting','reading')
+      ), recent as (
         select created_at, cost from runs
         where owner_id=$1 and created_at > statement_timestamp() - interval '24 hours'
         union all
@@ -81,7 +85,8 @@ async function rollingUsage(owner: string, budget: number, client: Pick<PoolClie
         select coalesce((select daily_cents from visit_limits where owner_id=$1), $2::integer) as daily_cents
       )
       select exists(select 1 from closed_accounts where owner_id=$1) as closed,
-        exists(select 1 from runs where owner_id=$1 and status in ('visiting','reading')) as active,
+        exists(select 1 from active) as active,
+        (select coalesce(sum(held),0) from active) as held,
         daily_cents,
         (select count(*)::int from recent) as starts,
         (select coalesce(sum(cost),0) from recent) as spent,
@@ -96,18 +101,25 @@ async function rollingUsage(owner: string, budget: number, client: Pick<PoolClie
   return usage;
 }
 
+const monthStart = "date_trunc('month',statement_timestamp(),'UTC')";
+
 export async function settingsUsage(owner: string) {
   const daily = await rollingUsage(owner, 0, db());
   const [month] = await rows<{ visits: number; visitors: number; cost: number }>(
     `
- select count(*)::int as visits, coalesce(sum(crowd),0)::int as visitors, coalesce(sum(cost),0) as cost
- from runs where owner_id=$1 and created_at >= date_trunc('month',statement_timestamp(),'UTC')`,
+    select count(*)::int as visits, coalesce(sum(crowd),0)::int as visitors, coalesce(sum(cost),0) as cost
+    from (
+      select crowd,cost from runs where owner_id=$1 and created_at >= ${monthStart}
+      union all
+      select crowd,cost from deleted_visit_usage where owner_id=$1 and created_at >= ${monthStart}
+    ) as monthly`,
     [owner],
   );
   return {
     starts: daily.starts,
     startLimit: dailyStarts,
     spent: daily.spent,
+    held: daily.held,
     spendingLimit: daily.daily_cents / 100,
     nextStartAt: daily.count_reset ?? daily.next_start,
     nextBudgetAt: daily.next_spend,
@@ -123,7 +135,8 @@ export async function startVisit(
 ) {
   const response = await withOwnerLock(owner, async (client) => {
     await client.query(
-      "delete from deleted_visit_usage where owner_id=$1 and not finished and created_at <= statement_timestamp() - interval '24 hours'",
+      `delete from deleted_visit_usage where owner_id=$1 and not finished
+        and created_at < ${monthStart} and created_at <= statement_timestamp() - interval '24 hours'`,
       [owner],
     );
     const usage = await rollingUsage(owner, budget, client);

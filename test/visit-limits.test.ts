@@ -5,7 +5,7 @@ import { POST as again } from "@/app/api/runs/[id]/again/route";
 import { POST as retry } from "@/app/api/runs/[id]/retry/route";
 import { DELETE as remove } from "@/app/api/runs/[id]/route";
 import { PUT } from "@/app/api/visit-limit/route";
-import { dailyLimit } from "@/lib/visitLimits";
+import { dailyLimit, settingsUsage } from "@/lib/visitLimits";
 import { db } from "@/lib/db";
 import { startRun } from "@/lib/runs";
 import { seedKey } from "./key-fixture";
@@ -163,4 +163,47 @@ test("retry times use local calendar days across midnight and year boundaries", 
   }
   for (const retryAt of [undefined, "invalid"])
     expect(visitMessage({ error: "Too many visits.", retryAt }, now)).toBe("Too many visits.");
+});
+
+test("a queued visit holds only the unspent budget through reporting and releases it on completion", async () => {
+  await save(150);
+  await db().query("update runs set cost=0.50 where id=$1", [id]);
+  expect(await settingsUsage(owner)).toMatchObject({ spent: 0.5, held: 0 });
+  const response = await routes.runs();
+  expect(response.status).toBe(201);
+  const active = (await response.json()).id;
+  expect(await settingsUsage(owner)).toMatchObject({ spent: 0.5, held: 1, spendingLimit: 1.5 });
+  await db().query("update runs set cost=0.30 where id=$1", [active]);
+  expect(await settingsUsage(owner)).toMatchObject({ spent: 0.8, held: 0.7 });
+  expect((await routes.runs()).status).toBe(429);
+  await db().query("update runs set status='reading',cost=0.90 where id=$1", [active]);
+  expect(await settingsUsage(owner)).toMatchObject({ spent: 1.4, held: 0.1 });
+  await db().query("update runs set cost=1.05 where id=$1", [active]);
+  expect(await settingsUsage(owner)).toMatchObject({ spent: 1.55, held: 0 });
+  await db().query("update runs set status='done' where id=$1", [active]);
+  expect((await remove(request({}, "DELETE"), context(active))).status).toBe(204);
+  expect(await settingsUsage(owner)).toMatchObject({
+    spent: 1.55,
+    held: 0,
+    month: { visits: 2, visitors: 10, cost: 1.55 },
+  });
+  expect((await routes.runs()).status).toBe(429);
+});
+
+test("monthly usage keeps deleted starts through the UTC month and excludes previous months", async () => {
+  await db().query(
+    `insert into deleted_visit_usage(owner_id,created_at,cost,crowd,finished)
+ values ($1,date_trunc('month',now(),'UTC'),0.2,25,false),
+ ($1,date_trunc('month',now(),'UTC')-interval '2 days',0.3,100,false),
+ ($1,date_trunc('month',now(),'UTC')-interval '2 days',0.7,5,true)`,
+    [owner],
+  );
+  await save(0);
+  expect((await routes.runs()).status).toBe(429);
+  expect((await settingsUsage(owner)).month).toEqual({ visits: 2, visitors: 30, cost: 0.2 });
+  const kept = await db().query(
+    "select crowd from deleted_visit_usage where owner_id=$1 order by crowd",
+    [owner],
+  );
+  expect(kept.rows).toEqual([{ crowd: 5 }, { crowd: 25 }]);
 });

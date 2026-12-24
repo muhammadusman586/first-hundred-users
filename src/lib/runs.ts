@@ -129,10 +129,10 @@ export async function removeRuns(owner: string, id?: string) {
  and (status in ('done','stopped','failed') or
  ($2::uuid is not null and (status='reading' or
  (status='visiting' and not exists (select 1 from visits where run_id=runs.id and status in ('waiting','visiting'))))))
- returning id,owner_id,created_at,cost,status
+ returning id,owner_id,created_at,cost,status,crowd
  ), recorded as (
- insert into deleted_visit_usage (owner_id,created_at,cost,finished)
- select owner_id,created_at,cost,status='done' from removed
+ insert into deleted_visit_usage (owner_id,created_at,cost,finished,crowd)
+ select owner_id,created_at,cost,status='done',crowd from removed
  ) select id from removed`,
       [owner, id],
     );
